@@ -1,0 +1,86 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
+import { api } from '../lib/api';
+import { useCompare } from '../lib/compare';
+import { miles, money } from '../lib/format';
+import type { Vehicle } from '../lib/types';
+import { Icon } from './icons';
+import { useToast } from './ui';
+
+/** Saved cars for the signed-in customer, shared across cards. */
+export function useSaved() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const loc = useLocation();
+  const toast = useToast();
+  const enabled = Boolean(user && !user.isStaff);
+  const saved = useQuery({ queryKey: ['saved'], queryFn: () => api.get<{ items: (Vehicle & { available: boolean })[] }>('/me/saved'), enabled });
+  const ids = new Set(saved.data?.items.map((v) => v.stockId));
+  const mutate = useMutation({
+    mutationFn: ({ stockId, save }: { stockId: string; save: boolean }) => (save ? api.put(`/me/saved/${stockId}`) : api.del(`/me/saved/${stockId}`)),
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['saved'] });
+      toast(v.save ? 'Saved to your garage' : 'Removed from saved cars');
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  });
+  return {
+    isSaved: (id: string) => ids.has(id),
+    toggle: (id: string) => {
+      if (!user) return navigate(`/sign-in?next=${encodeURIComponent(loc.pathname)}`);
+      if (user.isStaff) return toast('Saved cars are for customer accounts.', 'error');
+      mutate.mutate({ stockId: id, save: !ids.has(id) });
+    },
+    query: saved,
+  };
+}
+
+export function VehicleCard({ v, saved }: { v: Vehicle; saved?: ReturnType<typeof useSaved> }) {
+  const compare = useCompare();
+  const toast = useToast();
+  const isSaved = saved?.isSaved(v.stockId) ?? false;
+  return (
+    <article className="vcard">
+      <div className="photo">
+        <Link to={`/cars/${v.stockId}`} tabIndex={-1} aria-hidden>
+          <img src={v.photos[0] ?? '/vehicles/volvo-xc60-1.jpg'} alt="" loading="lazy" />
+        </Link>
+        {saved && (
+          <button className="save" aria-pressed={isSaved} aria-label={isSaved ? `Remove ${v.title} from saved` : `Save ${v.title}`} onClick={() => saved.toggle(v.stockId)}>
+            <Icon.Heart size={18} filled={isSaved} />
+          </button>
+        )}
+        <label className="compare chip" style={{ minHeight: 32, background: 'rgb(8 8 8 / 70%)' }}>
+          <input
+            type="checkbox"
+            checked={compare.has(v.stockId)}
+            onChange={() => !compare.toggle(v.stockId) && toast('You can compare up to 3 cars.', 'error')}
+            style={{ accentColor: 'var(--red)' }}
+          />
+          Compare
+        </label>
+      </div>
+      <div className="body">
+        {v.certified && <span className="badge" style={{ alignSelf: 'flex-start' }}>F2A Certified</span>}
+        <h3 className="h3" style={{ fontSize: 20 }}>
+          <Link to={`/cars/${v.stockId}`}>{v.title}</Link>
+        </h3>
+        <p className="small silver">{[v.trim, miles(v.mileage)].filter(Boolean).join(' · ')}</p>
+        <div className="row-between" style={{ marginTop: 'auto', paddingTop: 8 }}>
+          <span className="price">{money(v.priceCents)}</span>
+          <Link to={`/cars/${v.stockId}`} className="arrow-link small">View car <Icon.ArrowUpRight size={14} /></Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function VehicleGridSkeleton({ n = 3 }: { n?: number }) {
+  return (
+    <div className="grid-3">
+      {Array.from({ length: n }).map((_, i) => <div key={i} className="skeleton" style={{ height: 360 }} />)}
+    </div>
+  );
+}

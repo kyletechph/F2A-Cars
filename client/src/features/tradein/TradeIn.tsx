@@ -1,0 +1,213 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '../../auth/AuthContext';
+import { Icon } from '../../components/icons';
+import { Button, Checkbox, SelectInput, Steps, TextArea, TextInput } from '../../components/ui';
+import { api, ApiError } from '../../lib/api';
+import { miles } from '../../lib/format';
+import type { Application } from '../../lib/types';
+
+interface Decoded { vin: string; matched: boolean; make: string | null; model: string | null; trim: string | null; year: number | null }
+type Condition = { overall: string; accidents: string; warningLights: boolean; keys: 1 | 2; tires: string; modifications: boolean; smoker: boolean; notes: string };
+
+const DEFAULT_CONDITION: Condition = { overall: 'good', accidents: 'none', warningLights: false, keys: 2, tires: 'good', modifications: false, smoker: false, notes: '' };
+const OVERALL = [
+  { value: 'excellent', label: 'Excellent', hint: 'Looks and drives like new. No repairs needed.' },
+  { value: 'good', label: 'Good', hint: 'Minor wear, nothing that needs fixing.' },
+  { value: 'fair', label: 'Fair', hint: 'Some cosmetic or mechanical issues.' },
+  { value: 'rough', label: 'Rough', hint: 'Needs significant work.' },
+];
+
+export function TradeIn() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const loc = useLocation();
+  const [params, setParams] = useSearchParams();
+  const ref = params.get('ref');
+  const [step, setStep] = useState(0);
+  const [mode, setMode] = useState<'vin' | 'plate'>('vin');
+  const [vin, setVin] = useState('');
+  const [decoded, setDecoded] = useState<Decoded | null>(null);
+  const [vinError, setVinError] = useState<string | null>(null);
+  const [mileage, setMileage] = useState('');
+  const [zip, setZip] = useState('');
+  const [ownership, setOwnership] = useState('owned');
+  const [condition, setCondition] = useState<Condition>(DEFAULT_CONDITION);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const draft = useQuery({ queryKey: ['trade-in', ref], queryFn: () => api.get<{ tradeIn: Application }>(`/me/trade-ins/${ref}`).then((r) => r.tradeIn), enabled: Boolean(ref && user && !user.isStaff) });
+  useEffect(() => {
+    if (!draft.data) return;
+    if (draft.data.status !== 'draft') {
+      navigate(`/garage/trade-ins/${draft.data.reference}`, { replace: true });
+      return;
+    }
+    const v = draft.data.details.vehicle;
+    setDecoded({ vin: v.vin, matched: Boolean(v.make), make: v.make, model: v.model, trim: v.trim, year: v.year });
+    setVin(v.vin);
+    setMileage(String(v.mileage));
+    setZip(draft.data.details.zip);
+    if (draft.data.details.condition) setCondition({ ...DEFAULT_CONDITION, ...draft.data.details.condition });
+    setStep(draft.data.details.condition ? 2 : 1);
+  }, [draft.data, navigate]);
+
+  // Decode as soon as 17 valid characters are in.
+  useEffect(() => {
+    const v = vin.trim().toUpperCase();
+    setDecoded(null);
+    setVinError(null);
+    if (v.length !== 17) return;
+    const t = setTimeout(() => {
+      api.get<Decoded>(`/vin/${v}`).then(setDecoded).catch((e: ApiError) => setVinError(e.message));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [vin]);
+
+  async function step1(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return navigate(`/sign-in?next=${encodeURIComponent(loc.pathname)}`);
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.post<{ reference: string }>('/me/trade-ins', { vin: vin.trim().toUpperCase(), mileage: Number(mileage.replace(/\D/g, '')), zip, ownership });
+      setParams({ ref: r.reference }, { replace: true });
+      setStep(1);
+    } catch (err) {
+      setError((err as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function step2(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.patch(`/me/trade-ins/${ref}`, { condition: { ...condition, notes: condition.notes || undefined } });
+      setStep(2);
+    } catch (err) {
+      setError((err as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/me/trade-ins/${ref}/submit`);
+      navigate(`/garage/trade-ins/${ref}?submitted=1`, { replace: true });
+    } catch (err) {
+      setError((err as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const carLabel = decoded ? [decoded.year, decoded.make, decoded.model, decoded.trim].filter(Boolean).join(' ') : '';
+
+  return (
+    <div className="container narrow" style={{ paddingBottom: 48 }}>
+      <div className="page-head">
+        <h1 className="h1">Your car. Its next chapter.</h1>
+        <p className="silver">A fair offer starts with a few details.</p>
+        <Steps steps={['Your car', 'Condition', 'Review']} current={step} />
+      </div>
+
+      {user?.isStaff && <div className="alert warn" style={{ marginBottom: 16 }}>Trade-ins are submitted from customer accounts.</div>}
+      {error && <div className="alert error" role="alert" style={{ marginBottom: 16 }}>{error}</div>}
+
+      {step === 0 && (
+        <form className="stack" onSubmit={step1}>
+          <h2 className="h2">Tell us about your car</h2>
+          <div className="segmented" role="group" aria-label="Identify by">
+            <button type="button" aria-pressed={mode === 'vin'} onClick={() => setMode('vin')}>Enter VIN</button>
+            <button type="button" aria-pressed={mode === 'plate'} onClick={() => setMode('plate')}>License plate</button>
+          </div>
+          {mode === 'plate' ? (
+            <div className="alert">Plate lookup isn’t available yet. Your VIN is on the driver-side dashboard, door jamb or registration.</div>
+          ) : (
+            <>
+              <TextInput
+                label="Vehicle identification number (VIN)"
+                value={vin}
+                onChange={(e) => setVin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17))}
+                hint={`${vin.length}/17 characters · Find it on your dashboard or registration`}
+                error={vinError ?? undefined}
+                autoCapitalize="characters"
+                spellCheck={false}
+                className="input mono"
+              />
+              {decoded && (
+                <div className={`alert ${decoded.matched ? 'ok' : 'warn'}`}>
+                  {decoded.matched ? <><Icon.Check size={18} /> <div><strong>We found your vehicle</strong><br />{carLabel}</div></> : <div>We couldn’t match this VIN automatically. An appraiser will confirm the details.</div>}
+                </div>
+              )}
+            </>
+          )}
+          <TextInput label="Current mileage" inputMode="numeric" value={mileage} onChange={(e) => setMileage(e.target.value)} placeholder="42,800" required />
+          <TextInput label="ZIP code" inputMode="numeric" value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))} hint="Used to calculate your local market value." required />
+          <SelectInput label="Ownership status" value={ownership} onChange={(e) => setOwnership(e.target.value)} options={[{ value: 'owned', label: 'Owned outright' }, { value: 'financed', label: 'Still paying a loan' }, { value: 'leased', label: 'Leased' }]} />
+          <Button type="submit" block loading={busy} disabled={mode !== 'vin' || vin.length !== 17 || !mileage || zip.length !== 5 || Boolean(vinError) || Boolean(user?.isStaff)}>
+            {user ? 'Continue to condition' : 'Sign in to continue'} <Icon.ArrowRight size={16} />
+          </Button>
+          <p className="xs muted" style={{ textAlign: 'center' }}>Your estimate is free. No commitment required.</p>
+          <div className="card stack-sm" style={{ marginTop: 16 }}>
+            <strong>Your car. Its real value.</strong>
+            <p className="small silver">Live market data and a human review. We’ll explain every part of your offer.</p>
+            <div className="row small silver"><Icon.Check size={14} /> Secure details <Icon.Check size={14} /> No pressure</div>
+          </div>
+        </form>
+      )}
+
+      {step === 1 && (
+        <form className="stack" onSubmit={step2}>
+          <h2 className="h2">How’s it holding up?</h2>
+          <p className="small silver">{carLabel || vin} · {miles(Number(mileage.replace(/\D/g, '')))}</p>
+          <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="label" style={{ marginBottom: 8 }}>Overall condition</legend>
+            {OVERALL.map((o) => (
+              <label key={o.value} className="choice">
+                <input type="radio" name="overall" checked={condition.overall === o.value} onChange={() => setCondition({ ...condition, overall: o.value })} />
+                <div><strong>{o.label}</strong><p className="small silver">{o.hint}</p></div>
+              </label>
+            ))}
+          </fieldset>
+          <SelectInput label="Accident history" value={condition.accidents} onChange={(e) => setCondition({ ...condition, accidents: e.target.value })} options={[{ value: 'none', label: 'No accidents' }, { value: 'minor', label: 'Minor (cosmetic only)' }, { value: 'major', label: 'Major (structural or airbag)' }]} />
+          <div className="grid-2">
+            <SelectInput label="Tires" value={condition.tires} onChange={(e) => setCondition({ ...condition, tires: e.target.value })} options={[{ value: 'new', label: 'New or nearly new' }, { value: 'good', label: 'Good tread' }, { value: 'worn', label: 'Worn' }]} />
+            <SelectInput label="Keys" value={String(condition.keys)} onChange={(e) => setCondition({ ...condition, keys: Number(e.target.value) as 1 | 2 })} options={[{ value: '2', label: '2 keys' }, { value: '1', label: '1 key' }]} />
+          </div>
+          <Checkbox checked={condition.warningLights} onChange={(v) => setCondition({ ...condition, warningLights: v })}>A warning light is on</Checkbox>
+          <Checkbox checked={condition.modifications} onChange={(v) => setCondition({ ...condition, modifications: v })}>It has aftermarket modifications</Checkbox>
+          <Checkbox checked={condition.smoker} onChange={(v) => setCondition({ ...condition, smoker: v })}>It’s been smoked in</Checkbox>
+          <TextArea label="Anything else we should know? (optional)" value={condition.notes} onChange={(e) => setCondition({ ...condition, notes: e.target.value })} maxLength={1000} />
+          <Button type="submit" block loading={busy}>Review details <Icon.ArrowRight size={16} /></Button>
+        </form>
+      )}
+
+      {step === 2 && (
+        <div className="stack">
+          <h2 className="h2">Ready for your offer?</h2>
+          <div className="card stack">
+            <dl className="kv">
+              <dt>Car</dt><dd>{carLabel || '—'}</dd>
+              <dt>VIN</dt><dd className="mono small">{vin}</dd>
+              <dt>Mileage</dt><dd>{miles(Number(mileage.replace(/\D/g, '')))}</dd>
+              <dt>ZIP</dt><dd>{zip}</dd>
+              <dt>Condition</dt><dd style={{ textTransform: 'capitalize' }}>{condition.overall} · {condition.accidents === 'none' ? 'No accidents' : `${condition.accidents} accident`}</dd>
+              <dt>Keys · tires</dt><dd>{condition.keys} · {condition.tires}</dd>
+            </dl>
+            <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setStep(1)}>Edit condition</button>
+          </div>
+          <div className="alert small"><Icon.Info size={18} /> <span>An appraiser reviews every submission. Offers are subject to in-person condition and title verification.</span></div>
+          <Button block loading={busy} onClick={submit}>Submit for appraisal</Button>
+        </div>
+      )}
+    </div>
+  );
+}
