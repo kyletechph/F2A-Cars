@@ -1,61 +1,105 @@
 # F2A Quality Cars
 
-Full-stack web app built from the `F2A Cars.zip` design archive: a customer portal for finding, buying and trading in cars, and a separate, MFA-protected staff workspace for running the showroom.
+> **Example project.** A demo website for a fictional car dealership, F2A Quality Cars. All cars, customers and staff in it are sample data.
+
+A full-stack dealership website with two sides: a **customer portal** for finding, buying and trading in cars, and a separate **staff workspace**, protected by sign-in codes, for running the showroom.
+
+**Built with**
 
 ```
 client/   React 19 + TypeScript + Vite · React Router · TanStack Query
 server/   Node.js + Express 5 + PostgreSQL · zod · bcrypt · TOTP (otplib)
 ```
 
+## Features
+
+**For customers**
+- Browse, search, filter and sort cars, with photo galleries and side-by-side comparison of up to 3 cars
+- Save favourite cars and send inquiries
+- My Garage: track purchases, trade-ins and notifications in one place
+- Buy a car with financing or cash, upload documents, sign the agreement and book delivery
+- Trade in a car: VIN lookup, condition questions, then accept or decline the offer
+
+**For staff**
+- Overview dashboard with stats and a work queue
+- Inventory management: add cars, upload photos, run the publishing checklist
+- Purchase approvals: verify documents and record lender decisions
+- Trade-in appraisals, with a second reviewer required for large offers
+- Staff invitations, roles and suspensions
+- Audit history, workspace settings and reports
+
 ## Run it locally
 
-You need Node 20+ and PostgreSQL 14+.
+You need **Node 20+** and **PostgreSQL 14+**. Use three terminals: one for the server, one for the client, and one for extra commands.
 
-```bash
-# 1. Database
-createuser f2a --pwprompt          # password: f2a_dev_password (or change DATABASE_URL)
-createdb f2a --owner f2a
+### 1. Create the database
 
-# 2. API  (http://localhost:4000)
-cd server
-cp .env.example .env               # optional; edit DATABASE_URL if your Postgres user/password differ
-npm install
-npm run db:reset                   # create the schema and load demo data
-npm run dev
+Run this once. psql will ask for the password you gave the `postgres` user when you installed PostgreSQL.
 
-# 3. Web app  (http://localhost:5173, proxies /api and /media to the API)
-cd ../client
-npm install
-npm run dev
+**Windows (PowerShell):**
+```powershell
+& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -c "CREATE ROLE f2a LOGIN PASSWORD 'f2a_dev_password';" -c "CREATE DATABASE f2a OWNER f2a;"
 ```
 
-### Demo accounts
+**macOS / Linux:**
+```bash
+createuser f2a --pwprompt          # password: f2a_dev_password
+createdb f2a --owner f2a
+```
 
-Every account uses the password `F2A-demo-2026!`.
+If you'd rather use a different user or password, set `DATABASE_URL` in `server/.env`.
 
-| Account | Role | Notes |
+### 2. Start the API (terminal 1, http://localhost:4000)
+
+```bash
+cd server
+npm install
+npm run db:reset                   # creates the tables and loads demo data
+npm run dev                        # leave this running
+```
+
+`server/.env` is optional. To use it, copy `.env.example` to `.env` (on Windows: `Copy-Item .env.example .env`) and edit it.
+
+### 3. Start the website (terminal 2, http://localhost:5173)
+
+```bash
+cd client
+npm install
+npm run dev                        # leave this running
+```
+
+Open **http://localhost:5173** in your browser.
+
+## Demo accounts
+
+Every account uses the password **`F2A-demo-2026!`**.
+
+| Account | Role | What to try |
 |---|---|---|
 | `alex.morgan@email.com` | Customer | Application CL-2048, trade-in CL-T1082, saved cars |
 | `priya.shah@email.com` | Customer | CL-2047 (documents needed), trade-in offer CL-T1081 |
-| `avery.martin@email.com` | Customer | CL-2045, approved, ready for agreement and delivery |
+| `avery.martin@email.com` | Customer | CL-2045, approved and ready for agreement and delivery |
 | `jordan@f2acars.com` | Administrator | Full access |
 | `taylor@f2acars.com` | Appraisal reviewer | Trade-in decisions |
 | `casey@f2acars.com` | Inventory manager | Listings and publishing |
-| `drew@f2acars.com` | Inventory manager | Suspended; can't sign in |
+| `drew@f2acars.com` | Inventory manager | Suspended, so sign-in fails |
 
-Staff sign-in asks for an authenticator code after the password. For the demo accounts, print the current code with:
+**Staff sign-in asks for a 6-digit code.** You don't need an authenticator app for the demo accounts. In terminal 3, run:
 
 ```bash
-cd server && npm run mfa:code -- jordan@f2acars.com
+cd server
+npm run mfa:code -- jordan@f2acars.com
 ```
 
-## How it fits together
+Swap in the email you're signing in with. Each code changes every 30 seconds.
 
-### Portal and workspace are kept apart
+## How it works
 
-- **Separate route trees and layouts.** `PortalLayout` serves `/`, `/inventory`, `/garage/...`. The staff workspace lives under `/staff/*` with its own `StaffLayout`. It is loaded with `lazy()`, so customers never download staff code. The build produces a separate `StaffRoutes-*.js` chunk.
-- **Client guards** (`client/src/auth/guards.tsx`): `RequireCustomer`, `RequireStaff`, `RequirePermission` and `GuestOnly`. A customer who opens a staff URL sees the 403 "This space is for staff" screen and no staff content. Staff who open customer transaction pages are sent to their workspace.
-- **Server enforcement** (`server/src/middleware/auth.ts`): the client guards are for convenience only. Every `/api/staff/*` route goes through `requireStaff`, which requires an MFA-verified session from an active staff account. Each route then checks permissions with `requirePermission(...)`. `/api/me/*` accepts customer accounts only. Denied attempts are written to the audit log.
+### Customer portal and staff workspace are kept apart
+
+- **Separate routes and layouts.** `PortalLayout` serves `/`, `/inventory` and `/garage/...`. The staff workspace lives under `/staff/*` with its own `StaffLayout`, and is loaded with `lazy()` so customers never download staff code.
+- **Client route guards** (`client/src/auth/guards.tsx`): `RequireCustomer`, `RequireStaff`, `RequirePermission` and `GuestOnly`. A customer who opens a staff page sees a "This space is for staff" screen with no staff content.
+- **The server enforces the rules too** (`server/src/middleware/auth.ts`). Every `/api/staff/*` route requires a signed-in active staff account that has entered its code, and each route checks that role's permissions. `/api/me/*` accepts customer accounts only. Blocked attempts are written to the audit log.
 
 ### Roles (`server/src/auth/permissions.ts`)
 
@@ -67,49 +111,43 @@ cd server && npm run mfa:code -- jordan@f2acars.com
 | Staff access, audit log, settings | | | ✓ |
 | Reports | ✓ | ✓ | ✓ |
 
-### Authentication
+### Sign-in and security
 
-- Sessions use random tokens in httpOnly, SameSite=Lax cookies. Only a SHA-256 hash of each token is stored, in `sessions`, so any session can be revoked server-side.
-- Staff sign-in takes two steps. The password gives an `mfa_pending` session that unlocks nothing. A valid TOTP code swaps it for a full session. Staff sessions also follow the workspace idle-timeout and maximum-length settings.
-- Rate limits apply to login, MFA, password reset and invitations. An unknown email and a wrong password return the same error message.
-- Every mutation must include an `X-Requested-With` header and come from an allowed origin (CSRF protection).
-- Staff join by invitation: an administrator invites, the person sets a password, scans a QR code into an authenticator app, and verifies a code. No session exists before that last step.
-- Role changes, suspensions and security-policy edits ask for a fresh authenticator code. Role changes and suspensions end the person's active sessions.
+- Sessions are stored in httpOnly cookies. The database keeps only a hash of each session token, so any session can be ended from the server.
+- Staff sign in in two steps: the password alone unlocks nothing until a valid 6-digit code is entered. Staff sessions also end after a period of inactivity and after a maximum length.
+- Sign-in, codes, password resets and invitations are rate-limited. An unknown email and a wrong password show the same message.
+- Every request that changes data must include an `X-Requested-With` header and come from an allowed origin, to protect against cross-site request forgery.
+- New staff join by invitation: they set a password, add the account to an authenticator app and enter a code.
+- Changing someone's role, suspending them, or editing security settings asks for a fresh code, and role changes and suspensions sign the person out everywhere.
 
-### Data model (`server/src/db/migrations/001_init.sql`)
+### Database (`server/src/db/migrations/001_init.sql`)
 
-- `users`: customers and staff, with `role` and `status` enums and TOTP secrets.
-- `vehicles`: listings with a status lifecycle (`draft → inspection → draft → live → reserved → sold`, or `archived`), an internal acquisition cost and a `version` column for optimistic locking.
-- `applications`: purchases and trade-ins in one table, distinguished by `kind`. Each has its own state machine, a `details` JSONB field and a `version` column.
-- `audit_logs`: **append-only**. Database triggers reject every UPDATE, DELETE and TRUNCATE.
+- `users`: customers and staff, with roles, account status and code secrets.
+- `vehicles`: listings that move through `draft → inspection → draft → live → reserved → sold` (or `archived`), with an internal cost and a version number so two people can't overwrite each other's edits.
+- `applications`: purchases and trade-ins in one table, each with its own steps.
+- `audit_logs`: **append-only**. The database itself refuses any attempt to edit or delete entries.
 - Supporting tables: `sessions`, `password_resets`, `staff_invitations`, `documents`, `deliveries`, `application_events`, `saved_vehicles`, `inquiries`, `notifications`, `workspace_settings`.
 
-### How staff changes are recorded
+### Every staff change is logged
 
-Every staff handler that changes state writes its audit entry inside the **same transaction** as the change, using `recordAudit(req, {...}, db)`. The entry includes before and after values, and secrets are removed automatically. As a safety net, `auditStaffMutations` watches every successful staff POST, PUT, PATCH or DELETE that finishes without an entry and writes a minimal one. The tests check that this fallback never actually fires. Viewing a customer document and running exports are audited too.
-
-### Workflows
-
-- **Catalog**: search, filters, sorting, paging, vehicle details with gallery, side-by-side comparison of up to 3 cars, saved cars and inquiries. Only `live` vehicles are visible to the public.
-- **Purchase**: options (finance or cash, with a trade-in credit) → details → review and consent → document upload. Uploads are checked by file signature, limited to 10 MB and never served as public files. Then come staff verification and the lender decision. "Mark ready for agreement" is blocked until every prerequisite is met. After that the customer signs the agreement, schedules delivery (rescheduling closes 24 hours before handover), and the handover marks the vehicle sold.
-- **Trade-in**: VIN decode → condition → submit. The appraiser can approve, ask for more information or decline. Offers at or above the threshold ($25,000 by default) go to a second reviewer, and nobody can approve their own escalation. The customer can accept (cash, or credit toward a car) or decline. Offers expire.
-- **Staff tools**: overview, inventory list and editor (VIN decode, photo upload and ordering, publication checklist, conflict handling, a warning before leaving with unsaved changes), application review, appraisal decisions, user administration, audit history with CSV export, workspace settings and reports.
+Each staff action writes its audit entry in the same database transaction as the change itself, recording the before and after values with passwords and codes removed. A backup check logs any staff change that somehow finishes without an entry, and the tests confirm that backup never actually has to step in. Viewing a customer's document and running exports are logged too.
 
 ## Tests
 
 ```bash
 cd server
-npm run db:reset && npm test
+npm run db:reset
+npm test
 ```
 
-The 17 integration tests run against a real PostgreSQL database. They cover the identical sign-in errors, staff needing MFA, customers getting 403 on every staff API (with each attempt audited), least-privilege roles, catalog visibility, audit-log immutability, optimistic locking, approval prerequisites, second-reviewer rules, step-up re-authentication with session revocation, and the inventory publishing checklist.
+There are 17 tests, and they run against a real PostgreSQL database. They check that sign-in errors don't reveal which emails exist, that staff need a code, that customers are blocked from every staff API, that each role is limited to its own tools, that only published cars are public, that the audit log can't be edited, that approval rules can't be skipped, and more.
 
-## Placeholders to replace before going live
+## Not included in this demo
 
-- **Email and SMS**: notifications are saved and shown in the app. Password-reset and invitation links are printed to the console, and shown in the UI when `EXPOSE_DEV_TOKENS=true`. Connect a mail provider in `routes/auth.ts` and `routes/staff/users.ts`.
-- **VIN decoding** (`services/vin.ts`) uses a small built-in table, and the **trade-in reference valuation** (`routes/staff/tradeins.ts`) is a rough formula. Swap both for licensed data providers.
-- **Lender integration**: staff currently copy in the lender's decision by hand.
-- **File storage**: uploads go to local disk (`UPLOAD_DIR`). Use object storage with malware scanning in production.
-- Turn on `secure` cookies (automatic when `NODE_ENV=production`) and serve everything over HTTPS behind a proxy.
-#   F 2 A - C a r s  
- 
+This is an example project, so a few parts are simplified:
+
+- **Email and SMS** aren't sent. Notifications appear in the app, and password-reset and invitation links are printed in the server terminal.
+- **VIN lookup** only recognises a few models, and **trade-in valuations** use a simple formula instead of real market data.
+- **Lender decisions** are entered by staff by hand.
+- **Uploaded files** are saved to the local disk.
+- **HTTPS**: secure cookies switch on automatically when `NODE_ENV=production`.
