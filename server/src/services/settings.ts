@@ -5,7 +5,7 @@ export const settingsSchema = z.object({
   businessName: z.string().min(1).max(120),
   supportEmail: z.string().email(),
   supportPhone: z.string().min(3).max(40),
-  currency: z.literal('USD'),
+  currency: z.literal('PHP'),
   timeZone: z.string().min(1),
   security: z.object({
     requireMfa: z.literal(true), // Staff MFA can't be switched off from the UI.
@@ -31,17 +31,17 @@ export type WorkspaceSettings = z.infer<typeof settingsSchema>;
 
 export const DEFAULT_SETTINGS: WorkspaceSettings = {
   businessName: 'F2A Quality Cars',
-  supportEmail: 'support@f2acars.com',
-  supportPhone: '(800) 555-0148',
-  currency: 'USD',
-  timeZone: 'America/Los_Angeles',
+  supportEmail: 'franz_aldover2005@yahoo.com',
+  supportPhone: '0927 775 5709',
+  currency: 'PHP',
+  timeZone: 'Asia/Manila',
   security: { requireMfa: true, revokeSessionsOnRoleChange: true, reauthForRoleEdits: true, idleTimeoutMinutes: 15, maxSessionHours: 8 },
-  communications: { applicationStatus: true, tradeInOffers: true, documentRequests: true, deliveryReminders: true, replyTo: 'support@f2acars.com' },
-  appraisal: { defaultOfferValidityDays: 7, secondReviewThresholdCents: 2_500_000, requireSecondReview: true },
+  communications: { applicationStatus: true, tradeInOffers: true, documentRequests: true, deliveryReminders: true, replyTo: 'franz_aldover2005@yahoo.com' },
+  appraisal: { defaultOfferValidityDays: 7, secondReviewThresholdCents: 150_000_000, requireSecondReview: true }, // threshold ₱1,500,000
 };
 
 export async function getSettings(db: Db = pool): Promise<WorkspaceSettings & { version: number }> {
   const row = await one<{ settings: WorkspaceSettings; version: number }>('SELECT settings, version FROM workspace_settings WHERE id', [], db);
   if (!row) return { ...DEFAULT_SETTINGS, version: 0 };
-  return { ...DEFAULT_SETTINGS, ...row.settings, version: row.version };
+  return { ...DEFAULT_SETTINGS, ...row.settings, currency: 'PHP', version: row.version };
 }

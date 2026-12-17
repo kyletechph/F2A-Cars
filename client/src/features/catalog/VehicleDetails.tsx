@@ -7,7 +7,7 @@ import { useSaved } from '../../components/VehicleCard';
 import { BackLink, ButtonLink, ErrorState, Loading, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useCompare } from '../../lib/compare';
-import { miles, money } from '../../lib/format';
+import { km, money } from '../../lib/format';
 import type { Vehicle } from '../../lib/types';
 
 export function VehicleDetails() {
@@ -28,7 +28,7 @@ export function VehicleDetails() {
       </div>
     );
   const v = q.data!.vehicle;
-  const photos = v.photos.length ? v.photos : ['/vehicles/volvo-xc60-1.jpg'];
+  const photos = v.photos.length ? v.photos : ['/f2a-logo.png'];
   const isSaved = saved.isSaved(v.stockId);
   const buyHref = user ? `/buy/${v.stockId}` : `/sign-in?next=${encodeURIComponent(`/buy/${v.stockId}`)}`;
 
@@ -74,7 +74,7 @@ export function VehicleDetails() {
             {v.estimate && (
               <>
                 <p className="small">Est. {money(v.estimate.monthlyCents)}/mo · {money(v.estimate.downPaymentCents)} down · {v.estimate.termMonths} months</p>
-                <p className="xs muted">Illustrative financing at {v.estimate.aprPercent}% APR · subject to approval</p>
+                <p className="xs muted">Sample financing at {v.estimate.aprPercent}% a year · subject to bank approval</p>
               </>
             )}
           </div>
@@ -84,7 +84,7 @@ export function VehicleDetails() {
             <div className="spec-grid">
               <div><span>Year</span><strong>{v.year}</strong></div>
               <div><span>Engine</span><strong>{v.engine ?? '—'}</strong></div>
-              <div><span>Mileage</span><strong>{miles(v.mileage)}</strong></div>
+              <div><span>Mileage</span><strong>{km(v.mileage)}</strong></div>
               <div><span>Fuel</span><strong>{v.fuel ?? '—'}</strong></div>
               <div><span>Transmission</span><strong>{v.transmission ?? '—'}</strong></div>
               <div><span>Drivetrain</span><strong>{v.drivetrain ?? '—'}</strong></div>

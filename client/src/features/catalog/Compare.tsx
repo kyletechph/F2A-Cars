@@ -4,14 +4,14 @@ import { Icon } from '../../components/icons';
 import { ButtonLink, Empty, ErrorState, Loading } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useCompare } from '../../lib/compare';
-import { miles, money } from '../../lib/format';
+import { km, money } from '../../lib/format';
 import type { Vehicle } from '../../lib/types';
 
 const ROWS: { label: string; get: (v: Vehicle) => string | number; best?: 'min' | 'max'; raw?: (v: Vehicle) => number | null }[] = [
   { label: 'Price', get: (v) => money(v.priceCents), best: 'min', raw: (v) => v.priceCents },
   { label: 'Est. monthly', get: (v) => (v.estimate ? `${money(v.estimate.monthlyCents)}/mo` : '—'), best: 'min', raw: (v) => v.estimate?.monthlyCents ?? null },
   { label: 'Year', get: (v) => v.year, best: 'max', raw: (v) => v.year },
-  { label: 'Mileage', get: (v) => miles(v.mileage), best: 'min', raw: (v) => v.mileage },
+  { label: 'Mileage', get: (v) => km(v.mileage), best: 'min', raw: (v) => v.mileage },
   { label: 'Trim', get: (v) => v.trim ?? '—' },
   { label: 'Engine', get: (v) => v.engine ?? '—' },
   { label: 'Fuel', get: (v) => v.fuel ?? '—' },

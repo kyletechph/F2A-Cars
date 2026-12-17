@@ -38,7 +38,8 @@ export function staffVehicle(v: any) {
   };
 }
 
-export const DEFAULT_TERMS = { downPaymentCents: 400_000, termMonths: 72, aprPercent: 8.4 };
+// Amounts are in centavos (₱1 = 100). Default: ₱100,000 down over 60 months.
+export const DEFAULT_TERMS = { downPaymentCents: 10_000_000, termMonths: 60, aprPercent: 8.4 };
 
 /** Illustrative amortised payment. Final terms come from the lender. */
 export function financeEstimate(priceCents: number | null, terms = DEFAULT_TERMS) {
@@ -53,7 +54,7 @@ export function financeEstimate(priceCents: number | null, terms = DEFAULT_TERMS
 export function publicationChecklist(v: any) {
   const items = [
     { key: 'details', label: 'Vehicle details complete', ok: Boolean(v.make && v.model && v.year && v.trim && v.mileage >= 0 && v.exterior_color && v.description) },
-    { key: 'vin', label: 'VIN is unique', ok: Boolean(v.vin) },
+    { key: 'vin', label: 'VIN or chassis number added', ok: Boolean(v.vin) },
     { key: 'inspection', label: '150-point inspection passed', ok: Boolean(v.inspection_passed) },
     { key: 'pricing', label: 'Pricing reviewed', ok: Boolean(v.price_cents && v.price_cents > 0) },
     { key: 'photos', label: '3 gallery photos uploaded', ok: Array.isArray(v.photos) && v.photos.length >= 3 },

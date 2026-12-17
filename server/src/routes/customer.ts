@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { one, query, transaction } from '../db/pool.js';
-import { checkPassword, hashPassword } from '../lib/crypto.js';
+import { one, pool, query, transaction, type Db } from '../db/pool.js';
+import { checkPassword, hashPassword, sha256 } from '../lib/crypto.js';
 import { badRequest, conflict, HttpError, notFound, param, parse, unprocessable } from '../lib/http.js';
 import { requireCustomer } from '../middleware/auth.js';
 import {
   addEvent,
+  expireOffers,
   DOC_LABELS,
   loadApplication,
   nextReference,
@@ -14,6 +15,7 @@ import {
   REQUIRED_PURCHASE_DOCS,
   serializeApplication,
 } from '../services/applications.js';
+import { recordAudit } from '../services/audit.js';
 import { revokeAllSessions } from '../services/sessions.js';
 import { safeFilename, saveFile, sniff, upload } from '../services/storage.js';
 import { decodeVin, isWellFormedVin, normalizeVin } from '../services/vin.js';
@@ -27,7 +29,7 @@ const uid = (req: Express.Request) => req.auth!.user.id;
 // ---------------------------------------------------------------------------
 // Profile & security
 // ---------------------------------------------------------------------------
-const address = z.object({ line1: z.string().trim().min(1).max(160), city: z.string().trim().min(1).max(80), state: z.string().trim().max(40).optional(), zip: z.string().trim().regex(/^\d{5}(-\d{4})?$/, 'Enter a 5-digit ZIP code.') });
+const address = z.object({ line1: z.string().trim().min(1).max(160), city: z.string().trim().min(1).max(80), state: z.string().trim().max(40).optional(), zip: z.string().trim().regex(/^\d{4}$/, 'Enter a 4-digit ZIP code.') });
 
 customerRouter.get('/profile', async (req, res) => {
   const u = await one('SELECT email, first_name, last_name, phone, address, marketing_opt_in, created_at FROM users WHERE id = $1', [uid(req)]);
@@ -104,6 +106,7 @@ customerRouter.post('/notifications/read-all', async (req, res) => {
 // My Garage summary
 // ---------------------------------------------------------------------------
 customerRouter.get('/garage', async (req, res) => {
+  await expireOffers();
   const { rows } = await query(`SELECT * FROM applications WHERE customer_id = $1 AND status <> 'cancelled' ORDER BY updated_at DESC`, [uid(req)]);
   const items = await Promise.all(rows.map((a) => serializeApplication(a)));
   const saved = await one<{ n: number }>('SELECT count(*)::int AS n FROM saved_vehicles WHERE user_id = $1', [uid(req)]);
@@ -158,15 +161,18 @@ customerRouter.post('/applications', async (req, res) => {
     let linkedTradeIn: string | null = null;
     let tradeCreditCents = 0;
     if (body.tradeInReference) {
-      const t = await one(`SELECT id, offer_cents FROM applications WHERE reference = $1 AND customer_id = $2 AND kind = 'trade_in' AND status = 'accepted'`, [body.tradeInReference, uid(req)], db);
+      const t = await one(`SELECT id, offer_cents, details FROM applications WHERE reference = $1 AND customer_id = $2 AND kind = 'trade_in' AND status = 'accepted' FOR UPDATE`, [body.tradeInReference, uid(req)], db);
       if (!t) throw unprocessable('Only an accepted trade-in offer can be applied to a purchase.');
+      if (t.details.acceptedUse !== 'apply') throw unprocessable('This offer was accepted as a cash sale, so it can’t be used as credit.');
+      const used = await one(`SELECT reference FROM applications WHERE linked_trade_in = $1 AND status <> 'cancelled'`, [t.id], db);
+      if (used) throw conflict(`This trade-in credit is already applied to ${used.reference}.`);
       linkedTradeIn = t.id;
       tradeCreditCents = t.offer_cents ?? 0;
     }
 
     const terms = {
-      downPaymentCents: Math.min(body.downPaymentCents ?? 400_000, v.price_cents),
-      termMonths: body.termMonths ?? 72,
+      downPaymentCents: Math.min(body.downPaymentCents ?? 10_000_000, v.price_cents),
+      termMonths: body.termMonths ?? 60,
       aprPercent: 8.4,
     };
     const estimate = body.paymentMethod === 'finance' ? financeEstimate(Math.max(v.price_cents - tradeCreditCents, 0), terms) : null;
@@ -289,13 +295,47 @@ customerRouter.post('/applications/:ref/documents/:type', upload.single('file'),
   res.json({ application: await serializeApplication(app) });
 });
 
+/** The terms the customer agrees to, built from the price and financing locked in at application time. */
+async function agreementTerms(app: any, db: Db) {
+  const v = await one('SELECT stock_id, vin, year, make, model, trim, mileage FROM vehicles WHERE id = $1', [app.vehicle_id], db);
+  const priceCents = app.details.priceCents as number;
+  const tradeCreditCents = (app.details.tradeCreditCents as number | undefined) ?? 0;
+  return {
+    reference: app.reference,
+    vehicle: { stockId: v.stock_id, vinOrChassis: v.vin, description: [v.year, v.make, v.model, v.trim].filter(Boolean).join(' '), mileageKm: v.mileage },
+    priceCents,
+    tradeCreditCents,
+    balanceCents: Math.max(priceCents - tradeCreditCents, 0),
+    paymentMethod: app.payment_method,
+    financing: app.payment_method === 'finance' ? app.details.financing : null,
+    lenderReference: app.details.lenderReference ?? null,
+    returnWindowDays: 7,
+  };
+}
+
+customerRouter.get('/applications/:ref/agreement', async (req, res) => {
+  const app = await loadApplication({ reference: param(req, 'ref'), customerId: uid(req), kind: 'purchase' });
+  if (!['approved', 'delivery_scheduled', 'completed'].includes(app.status)) throw conflict('Your agreement becomes available after approval.');
+  const terms = await agreementTerms(app, pool);
+  // The client sends this fingerprint back when signing, proving which version of the terms was on screen.
+  res.json({ terms, termsHash: sha256(JSON.stringify(terms)), signature: app.details.agreement ? { name: app.details.agreement.signedName, signedAt: app.details.agreement.signedAt } : null });
+});
+
 customerRouter.post('/applications/:ref/agreement/sign', async (req, res) => {
-  parse(z.object({ signatureName: z.string().trim().min(3).max(120), agree: z.literal(true) }), req.body);
+  const body = parse(z.object({ signatureName: z.string().trim().min(3).max(120), agree: z.literal(true), termsHash: z.string().length(64) }), req.body);
   await transaction(async (db) => {
     const app = await loadApplication({ reference: param(req, 'ref'), customerId: uid(req), kind: 'purchase' }, db, true);
     if (app.status !== 'approved') throw conflict('Your agreement becomes available after approval.');
-    await query(`UPDATE documents SET status = 'verified', verified_at = now(), uploaded_at = now(), filename = 'signed-purchase-agreement.pdf' WHERE application_id = $1 AND doc_type = 'purchase_agreement'`, [app.id], db);
-    await addEvent(db, app.id, 'Purchase agreement signed', uid(req));
+    if (app.details.agreement) throw conflict('This agreement is already signed.');
+    const terms = await agreementTerms(app, db);
+    const termsHash = sha256(JSON.stringify(terms));
+    // The customer signs exactly what they were shown; if anything changed since, they must review again.
+    if (termsHash !== body.termsHash) throw conflict('The agreement changed since you opened it. Please review it again before signing.');
+    const record = { signedName: body.signatureName, signedAt: new Date().toISOString(), ip: req.ip ?? null, userAgent: req.get('user-agent')?.slice(0, 300) ?? null, terms, termsHash };
+    await query(`UPDATE applications SET details = details || $1, version = version + 1, updated_at = now() WHERE id = $2`, [JSON.stringify({ agreement: record }), app.id], db);
+    await query(`UPDATE documents SET status = 'verified', verified_at = now(), uploaded_at = now(), filename = 'signed-purchase-agreement' WHERE application_id = $1 AND doc_type = 'purchase_agreement'`, [app.id], db);
+    await addEvent(db, app.id, `Purchase agreement signed by ${body.signatureName}`, uid(req));
+    await recordAudit(req, { action: 'Purchase agreement signed', resourceType: 'application', resourceId: app.reference, resourceLabel: terms.vehicle.description, after: { signedName: body.signatureName, termsFingerprint: termsHash.slice(0, 16), balanceCents: terms.balanceCents } }, db);
   });
   const app = await loadApplication({ reference: param(req, 'ref'), customerId: uid(req) });
   res.json({ application: await serializeApplication(app) });
@@ -362,19 +402,29 @@ const conditionSchema = z.object({
 customerRouter.post('/trade-ins', async (req, res) => {
   const body = parse(
     z.object({
-      vin: z.string().transform(normalizeVin).refine(isWellFormedVin, 'A VIN has 17 letters and numbers, and never uses I, O or Q.'),
+      // A 17-character VIN or a chassis number (common on Japanese imports, e.g. NZE141-1234567).
+      vin: z.string().transform(normalizeVin).refine((v) => /^[A-Z0-9-]{5,20}$/.test(v), 'Enter your VIN or chassis number (letters, numbers and dashes).'),
       mileage: z.number().int().min(0).max(999_999),
-      zip: z.string().regex(/^\d{5}$/, 'Enter a 5-digit ZIP code.'),
+      zip: z.string().regex(/^\d{4}$/, 'Enter a 4-digit ZIP code.'),
       ownership: z.enum(['owned', 'financed', 'leased']),
+      // Used when the number can't be decoded (chassis numbers), so the appraiser still knows the car.
+      year: z.number().int().min(1970).max(new Date().getFullYear() + 1).optional(),
+      make: z.string().trim().min(1).max(60).optional(),
+      model: z.string().trim().min(1).max(60).optional(),
     }),
     req.body,
   );
-  const decoded = await decodeVin(body.vin);
+  const decoded = isWellFormedVin(body.vin)
+    ? await decodeVin(body.vin)
+    : { vin: body.vin, matched: false, checkDigitValid: false, make: null, model: null, trim: null, bodyType: null, year: null };
+  if (!decoded.matched && (!body.year || !body.make || !body.model)) {
+    throw unprocessable('Tell us the year, make and model of your car.', [{ path: 'make', message: 'Add the year, make and model.' }]);
+  }
   const result = await transaction(async (db) => {
     const reference = await nextReference('trade_in', db);
     const app = await one(
       `INSERT INTO applications (reference, kind, customer_id, status, details) VALUES ($1, 'trade_in', $2, 'draft', $3) RETURNING id`,
-      [reference, uid(req), JSON.stringify({ vehicle: { vin: body.vin, year: decoded.year, make: decoded.make, model: decoded.model, trim: decoded.trim, mileage: body.mileage }, zip: body.zip, ownership: body.ownership })],
+      [reference, uid(req), JSON.stringify({ vehicle: { vin: body.vin, year: decoded.year ?? body.year, make: decoded.make ?? body.make, model: decoded.model ?? body.model, trim: decoded.trim, mileage: body.mileage }, zip: body.zip, ownership: body.ownership })],
       db,
     );
     await addEvent(db, app.id, 'Trade-in started', uid(req));
@@ -408,16 +458,14 @@ customerRouter.post('/trade-ins/:ref/submit', async (req, res) => {
 });
 
 customerRouter.get('/trade-ins', async (req, res) => {
+  await expireOffers();
   const { rows } = await query(`SELECT * FROM applications WHERE customer_id = $1 AND kind = 'trade_in' ORDER BY created_at DESC`, [uid(req)]);
   res.json({ items: await Promise.all(rows.map((a) => serializeApplication(a))) });
 });
 
 customerRouter.get('/trade-ins/:ref', async (req, res) => {
+  await expireOffers();
   const app = await loadApplication({ reference: param(req, 'ref'), customerId: uid(req), kind: 'trade_in' });
-  if (app.status === 'offer_sent' && app.offer_expires_at && new Date(app.offer_expires_at) < new Date()) {
-    await query(`UPDATE applications SET status = 'expired', updated_at = now() WHERE id = $1 AND status = 'offer_sent'`, [app.id]);
-    app.status = 'expired';
-  }
   res.json({ tradeIn: await serializeApplication(app) });
 });
 

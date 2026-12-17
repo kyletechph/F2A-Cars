@@ -4,6 +4,7 @@ import { one, query, transaction } from '../../db/pool.js';
 import { can } from '../../auth/permissions.js';
 import { conflict, notFound, param, parse } from '../../lib/http.js';
 import { requirePermission } from '../../middleware/auth.js';
+import { expireOffers } from '../../services/applications.js';
 import { recordAudit } from '../../services/audit.js';
 import { getSettings, settingsSchema } from '../../services/settings.js';
 import { requireReauth, toCsv } from './common.js';
@@ -14,12 +15,13 @@ export const adminRouter = Router();
 // Overview: every staff role lands here; each card only appears with the permission behind it.
 // ---------------------------------------------------------------------------
 adminRouter.get('/overview', async (req, res) => {
+  await expireOffers();
   const role = req.auth!.user.role;
   const inv = await one(`SELECT count(*) FILTER (WHERE status NOT IN ('archived','sold'))::int AS total, count(*) FILTER (WHERE status = 'live')::int AS live FROM vehicles`);
   const sales = await one(
     `SELECT count(*) FILTER (WHERE a.status IN ('approved','delivery_scheduled','completed') AND a.updated_at >= date_trunc('month', now()))::int AS this_month,
             count(*) FILTER (WHERE a.status IN ('approved','delivery_scheduled','completed') AND a.updated_at >= date_trunc('month', now()) - interval '1 month' AND a.updated_at < date_trunc('month', now()))::int AS last_month,
-            coalesce(sum(v.price_cents) FILTER (WHERE a.status IN ('approved','delivery_scheduled','completed') AND a.updated_at >= date_trunc('month', now())), 0)::bigint AS gross_cents
+            coalesce(sum((a.details->>'priceCents')::bigint) FILTER (WHERE a.status IN ('approved','delivery_scheduled','completed') AND a.updated_at >= date_trunc('month', now())), 0)::bigint AS gross_cents
        FROM applications a JOIN vehicles v ON v.id = a.vehicle_id WHERE a.kind = 'purchase'`,
   );
   const trade = await one(`SELECT count(*) FILTER (WHERE status IN ('in_review','pending_second_review'))::int AS to_review, count(*) FILTER (WHERE status IN ('in_review','pending_second_review') AND submitted_at < now() - interval '1 day')::int AS aging FROM applications WHERE kind = 'trade_in'`);
@@ -49,6 +51,12 @@ adminRouter.get('/overview', async (req, res) => {
   if (can(role, 'inventory.edit') && !can(role, 'applications.view')) {
     const { rows } = await query(`SELECT stock_id, year || ' ' || make || ' ' || model AS title, status, updated_at FROM vehicles WHERE status IN ('draft','inspection') ORDER BY updated_at LIMIT 5`);
     queue.push(...rows.map((r) => ({ kind: 'vehicle', reference: r.stock_id, customer: r.status === 'inspection' ? 'In inspection' : 'Draft', subject: r.title, at: r.updated_at, href: `/staff/inventory/${r.stock_id}` })));
+  }
+  if (can(role, 'inquiries.view')) {
+    const { rows } = await query(
+      `SELECT i.reference, i.name, i.created_at, v.year || ' ' || v.make || ' ' || v.model AS vehicle FROM inquiries i JOIN vehicles v ON v.id = i.vehicle_id WHERE i.handled_at IS NULL ORDER BY i.created_at LIMIT 5`,
+    );
+    queue.push(...rows.map((r) => ({ kind: 'inquiry', reference: r.reference, customer: r.name, subject: `Inquiry · ${r.vehicle}`, at: r.created_at, href: '/staff/inquiries' })));
   }
   queue.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 
@@ -177,7 +185,7 @@ adminRouter.get('/reports', requirePermission('reports.view'), async (req, res) 
   const { rows } = await query(
     `SELECT to_char(m, 'YYYY-MM') AS month, to_char(m, 'Mon YYYY') AS label,
             (SELECT count(*)::int FROM applications a WHERE a.kind='purchase' AND a.status IN ('approved','delivery_scheduled','completed') AND date_trunc('month', a.updated_at) = m) AS sales,
-            (SELECT coalesce(sum(v.price_cents),0)::bigint FROM applications a JOIN vehicles v ON v.id = a.vehicle_id WHERE a.kind='purchase' AND a.status IN ('approved','delivery_scheduled','completed') AND date_trunc('month', a.updated_at) = m) AS gross_cents,
+            (SELECT coalesce(sum((a.details->>'priceCents')::bigint),0)::bigint FROM applications a JOIN vehicles v ON v.id = a.vehicle_id WHERE a.kind='purchase' AND a.status IN ('approved','delivery_scheduled','completed') AND date_trunc('month', a.updated_at) = m) AS gross_cents,
             (SELECT count(*)::int FROM applications a WHERE a.kind='trade_in' AND a.status IN ('accepted','completed') AND date_trunc('month', a.updated_at) = m) AS trade_ins_acquired,
             (SELECT count(*)::int FROM applications a WHERE a.kind='trade_in' AND a.submitted_at IS NOT NULL AND date_trunc('month', a.submitted_at) = m) AS trade_ins_submitted,
             (SELECT count(*)::int FROM vehicles v WHERE v.published_at IS NOT NULL AND date_trunc('month', v.published_at) = m) AS listings_published
@@ -200,7 +208,7 @@ adminRouter.get('/reports/export.csv', requirePermission('reports.view'), async 
   const { rows } = await query(
     `SELECT to_char(m, 'YYYY-MM') AS month,
             (SELECT count(*)::int FROM applications a WHERE a.kind='purchase' AND a.status IN ('approved','delivery_scheduled','completed') AND date_trunc('month', a.updated_at) = m) AS sales,
-            (SELECT coalesce(sum(v.price_cents),0)::bigint FROM applications a JOIN vehicles v ON v.id = a.vehicle_id WHERE a.kind='purchase' AND a.status IN ('approved','delivery_scheduled','completed') AND date_trunc('month', a.updated_at) = m) AS gross_cents,
+            (SELECT coalesce(sum((a.details->>'priceCents')::bigint),0)::bigint FROM applications a JOIN vehicles v ON v.id = a.vehicle_id WHERE a.kind='purchase' AND a.status IN ('approved','delivery_scheduled','completed') AND date_trunc('month', a.updated_at) = m) AS gross_cents,
             (SELECT count(*)::int FROM applications a WHERE a.kind='trade_in' AND a.status IN ('accepted','completed') AND date_trunc('month', a.updated_at) = m) AS acquired
        FROM generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') AS m ORDER BY m`,
   );
@@ -209,7 +217,7 @@ adminRouter.get('/reports/export.csv', requirePermission('reports.view'), async 
   res.setHeader('Content-Disposition', `attachment; filename="F2A-sales-${new Date().toISOString().slice(0, 7)}.csv"`);
   res.send(
     '# Sales = purchase applications approved, scheduled or completed in the month (by last update). Gross = sum of asking price. Acquired = trade-in offers accepted. Private customer documents are excluded.\n' +
-      toCsv(['Month', 'Sales', 'Gross volume (USD)', 'Trade-ins acquired'], rows.map((r) => [r.month, r.sales, (r.gross_cents / 100).toFixed(2), r.acquired])),
+      toCsv(['Month', 'Sales', 'Gross volume (PHP)', 'Trade-ins acquired'], rows.map((r) => [r.month, r.sales, (r.gross_cents / 100).toFixed(2), r.acquired])),
   );
 });
 

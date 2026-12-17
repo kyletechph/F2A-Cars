@@ -74,21 +74,21 @@ export function InventorySearch() {
         <label className="label" htmlFor="f-price">Max price</label>
         <select id="f-price" className="select" value={get('maxPrice') ?? ''} onChange={(e) => update({ maxPrice: e.target.value || undefined })}>
           <option value="">Any price</option>
-          {[15000, 20000, 25000, 30000, 35000, 40000].map((p) => <option key={p} value={p}>Under ${p.toLocaleString()}</option>)}
+          {[500_000, 750_000, 1_000_000, 1_500_000, 2_000_000, 3_000_000, 5_000_000].map((p) => <option key={p} value={p}>Under ₱{p.toLocaleString('en-PH')}</option>)}
         </select>
       </div>
       <div className="filter-group">
-        <label className="label" htmlFor="f-miles">Max mileage</label>
-        <select id="f-miles" className="select" value={get('maxMileage') ?? ''} onChange={(e) => update({ maxMileage: e.target.value || undefined })}>
+        <label className="label" htmlFor="f-km">Max mileage (km)</label>
+        <select id="f-km" className="select" value={get('maxMileage') ?? ''} onChange={(e) => update({ maxMileage: e.target.value || undefined })}>
           <option value="">Any mileage</option>
-          {[15000, 25000, 35000, 50000].map((m) => <option key={m} value={m}>Under {m.toLocaleString()} mi</option>)}
+          {[20_000, 50_000, 80_000, 120_000].map((m) => <option key={m} value={m}>Under {m.toLocaleString('en-PH')} km</option>)}
         </select>
       </div>
       <div className="filter-group" style={{ borderBottom: 0 }}>
         <label className="label" htmlFor="f-year">Model year</label>
         <select id="f-year" className="select" value={get('minYear') ?? ''} onChange={(e) => update({ minYear: e.target.value || undefined })}>
           <option value="">Any year</option>
-          {[2023, 2022, 2021, 2020, 2019].map((y) => <option key={y} value={y}>{y} or newer</option>)}
+          {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i).map((y) => <option key={y} value={y}>{y} or newer</option>)}
         </select>
       </div>
       {active > 0 && <Button variant="ghost" onClick={() => setParams(params.get('q') ? { q: params.get('q')! } : {})}>Clear all filters</Button>}
@@ -111,7 +111,7 @@ export function InventorySearch() {
         <Button variant="secondary" size="sm" className="hide-desktop" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen}>
           <Icon.Sliders size={16} /> Filters{active ? ` · ${active}` : ''}
         </Button>
-        <span className="small silver" aria-live="polite">{results.data ? `${results.data.total} cars` : ' '}</span>
+        <span className="small silver" aria-live="polite">{results.data ? `${results.data.total} ${results.data.total === 1 ? 'car' : 'cars'}` : ' '}</span>
         <label className="row small">
           <span className="silver">Sort</span>
           <select className="select" style={{ minHeight: 40, width: 'auto' }} value={get('sort') ?? 'newest'} onChange={(e) => update({ sort: e.target.value })}>

@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { Icon } from '../../components/icons';
 import { Button, Checkbox, SelectInput, Steps, TextArea, TextInput } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
-import { miles } from '../../lib/format';
+import { km } from '../../lib/format';
 import type { Application } from '../../lib/types';
 
 interface Decoded { vin: string; matched: boolean; make: string | null; model: string | null; trim: string | null; year: number | null }
@@ -30,6 +30,7 @@ export function TradeIn() {
   const [vin, setVin] = useState('');
   const [decoded, setDecoded] = useState<Decoded | null>(null);
   const [vinError, setVinError] = useState<string | null>(null);
+  const [manual, setManual] = useState({ year: '', make: '', model: '' });
   const [mileage, setMileage] = useState('');
   const [zip, setZip] = useState('');
   const [ownership, setOwnership] = useState('owned');
@@ -58,7 +59,8 @@ export function TradeIn() {
     const v = vin.trim().toUpperCase();
     setDecoded(null);
     setVinError(null);
-    if (v.length !== 17) return;
+    // Only 17-character VINs can be decoded; chassis numbers are described by hand below.
+    if (v.length !== 17 || v.includes('-')) return;
     const t = setTimeout(() => {
       api.get<Decoded>(`/vin/${v}`).then(setDecoded).catch((e: ApiError) => setVinError(e.message));
     }, 250);
@@ -71,7 +73,14 @@ export function TradeIn() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.post<{ reference: string }>('/me/trade-ins', { vin: vin.trim().toUpperCase(), mileage: Number(mileage.replace(/\D/g, '')), zip, ownership });
+      const r = await api.post<{ reference: string }>('/me/trade-ins', {
+        vin: vin.trim().toUpperCase(),
+        mileage: Number(mileage.replace(/\D/g, '')),
+        zip,
+        ownership,
+        ...(decoded?.matched ? {} : { year: Number(manual.year) || undefined, make: manual.make.trim() || undefined, model: manual.model.trim() || undefined }),
+      });
+      if (!decoded?.matched) setDecoded({ vin, matched: true, make: manual.make, model: manual.model, trim: null, year: Number(manual.year) });
       setParams({ ref: r.reference }, { replace: true });
       setStep(1);
     } catch (err) {
@@ -133,10 +142,10 @@ export function TradeIn() {
           ) : (
             <>
               <TextInput
-                label="Vehicle identification number (VIN)"
+                label="VIN or chassis number"
                 value={vin}
-                onChange={(e) => setVin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17))}
-                hint={`${vin.length}/17 characters · Find it on your dashboard or registration`}
+                onChange={(e) => setVin(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20))}
+                hint="Find it on your OR/CR, the dashboard or the door jamb. Chassis numbers like NZE141-1234567 work too."
                 error={vinError ?? undefined}
                 autoCapitalize="characters"
                 spellCheck={false}
@@ -144,15 +153,22 @@ export function TradeIn() {
               />
               {decoded && (
                 <div className={`alert ${decoded.matched ? 'ok' : 'warn'}`}>
-                  {decoded.matched ? <><Icon.Check size={18} /> <div><strong>We found your vehicle</strong><br />{carLabel}</div></> : <div>We couldn’t match this VIN automatically. An appraiser will confirm the details.</div>}
+                  {decoded.matched ? <><Icon.Check size={18} /> <div><strong>We found your vehicle</strong><br />{carLabel}</div></> : <div>We couldn’t match this VIN automatically. Tell us the year, make and model below.</div>}
+                </div>
+              )}
+              {vin.length >= 5 && !decoded?.matched && (
+                <div className="grid-3">
+                  <TextInput label="Year" inputMode="numeric" value={manual.year} onChange={(e) => setManual({ ...manual, year: e.target.value.replace(/\D/g, '').slice(0, 4) })} placeholder="2012" />
+                  <TextInput label="Make" value={manual.make} onChange={(e) => setManual({ ...manual, make: e.target.value })} placeholder="Toyota" />
+                  <TextInput label="Model" value={manual.model} onChange={(e) => setManual({ ...manual, model: e.target.value })} placeholder="Corolla Altis" />
                 </div>
               )}
             </>
           )}
-          <TextInput label="Current mileage" inputMode="numeric" value={mileage} onChange={(e) => setMileage(e.target.value)} placeholder="42,800" required />
-          <TextInput label="ZIP code" inputMode="numeric" value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))} hint="Used to calculate your local market value." required />
+          <TextInput label="Current mileage (km)" inputMode="numeric" value={mileage} onChange={(e) => setMileage(e.target.value)} placeholder="68,500" required />
+          <TextInput label="ZIP code" inputMode="numeric" value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 4))} hint="Used to calculate your local market value." required />
           <SelectInput label="Ownership status" value={ownership} onChange={(e) => setOwnership(e.target.value)} options={[{ value: 'owned', label: 'Owned outright' }, { value: 'financed', label: 'Still paying a loan' }, { value: 'leased', label: 'Leased' }]} />
-          <Button type="submit" block loading={busy} disabled={mode !== 'vin' || vin.length !== 17 || !mileage || zip.length !== 5 || Boolean(vinError) || Boolean(user?.isStaff)}>
+          <Button type="submit" block loading={busy} disabled={mode !== 'vin' || vin.length < 5 || (!decoded?.matched && (manual.year.length !== 4 || !manual.make.trim() || !manual.model.trim())) || !mileage || zip.length !== 4 || Boolean(vinError) || Boolean(user?.isStaff)}>
             {user ? 'Continue to condition' : 'Sign in to continue'} <Icon.ArrowRight size={16} />
           </Button>
           <p className="xs muted" style={{ textAlign: 'center' }}>Your estimate is free. No commitment required.</p>
@@ -167,7 +183,7 @@ export function TradeIn() {
       {step === 1 && (
         <form className="stack" onSubmit={step2}>
           <h2 className="h2">How’s it holding up?</h2>
-          <p className="small silver">{carLabel || vin} · {miles(Number(mileage.replace(/\D/g, '')))}</p>
+          <p className="small silver">{carLabel || vin} · {km(Number(mileage.replace(/\D/g, '')))}</p>
           <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="label" style={{ marginBottom: 8 }}>Overall condition</legend>
             {OVERALL.map((o) => (
@@ -197,7 +213,7 @@ export function TradeIn() {
             <dl className="kv">
               <dt>Car</dt><dd>{carLabel || '—'}</dd>
               <dt>VIN</dt><dd className="mono small">{vin}</dd>
-              <dt>Mileage</dt><dd>{miles(Number(mileage.replace(/\D/g, '')))}</dd>
+              <dt>Mileage</dt><dd>{km(Number(mileage.replace(/\D/g, '')))}</dd>
               <dt>ZIP</dt><dd>{zip}</dd>
               <dt>Condition</dt><dd style={{ textTransform: 'capitalize' }}>{condition.overall} · {condition.accidents === 'none' ? 'No accidents' : `${condition.accidents} accident`}</dd>
               <dt>Keys · tires</dt><dd>{condition.keys} · {condition.tires}</dd>

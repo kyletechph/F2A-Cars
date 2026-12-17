@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { one, query } from '../db/pool.js';
 import { notFound, param, parse } from '../lib/http.js';
@@ -96,7 +97,9 @@ catalogRouter.get('/vehicles/:stockId', async (req, res) => {
   res.json({ vehicle: publicVehicle(v) });
 });
 
-catalogRouter.post('/inquiries', async (req, res) => {
+const inquiryLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'You’ve sent several inquiries already. We’ll be in touch soon.' } } });
+
+catalogRouter.post('/inquiries', inquiryLimiter, async (req, res) => {
   const body = parse(
     z.object({
       stockId: z.string(),

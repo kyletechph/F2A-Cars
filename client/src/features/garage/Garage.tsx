@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { Icon } from '../../components/icons';
 import { ButtonLink, Empty, ErrorState, Loading, StatusBadge } from '../../components/ui';
 import { api } from '../../lib/api';
-import { dateTime, miles, money } from '../../lib/format';
+import { dateTime, km, money } from '../../lib/format';
 import type { Application } from '../../lib/types';
 
 interface GarageData {
@@ -74,7 +74,7 @@ export function Garage() {
                 <Link key={t.id} to={t.status === 'draft' ? `/trade-in?ref=${t.reference}` : `/garage/trade-ins/${t.reference}`} className="card card-tight stack-sm">
                   <div className="row-between"><span className="xs muted mono">{t.reference}</span><StatusBadge status={t.stage} label={t.stageLabel} /></div>
                   <strong>{[v.year, v.make, v.model, v.trim].filter(Boolean).join(' ')}</strong>
-                  <span className="small silver">{miles(v.mileage)}{t.offerCents ? ` · Offer ${money(t.offerCents)}` : ''}</span>
+                  <span className="small silver">{km(v.mileage)}{t.offerCents ? ` · Offer ${money(t.offerCents)}` : ''}</span>
                 </Link>
               );
             })}

@@ -93,9 +93,13 @@ usersRouter.post('/invitations', async (req, res) => {
   const lastName = rest.join(' ') || '—';
   const token = randomToken();
   const invite = await transaction(async (db) => {
-    const existing = await one('SELECT id, role, status FROM users WHERE email = $1', [body.email], db);
-    if (existing) throw conflict(existing.role === 'customer' ? 'This email belongs to a customer account. Use a work email for staff access.' : 'This teammate already has an account or a pending invite.');
-    const user = await one(`INSERT INTO users (email, first_name, last_name, role, status) VALUES ($1,$2,$3,$4,'invited') RETURNING id`, [body.email, firstName, lastName, body.role], db);
+    const existing = await one('SELECT id, role, status, password_hash FROM users WHERE email = $1', [body.email], db);
+    // A cancelled invitation leaves a suspended account that never set a password; invite it again.
+    const reusable = existing && existing.role !== 'customer' && existing.status === 'suspended' && !existing.password_hash;
+    if (existing && !reusable) throw conflict(existing.role === 'customer' ? 'This email belongs to a customer account. Use a work email for staff access.' : 'This teammate already has an account or a pending invite.');
+    const user = reusable
+      ? await one(`UPDATE users SET first_name = $2, last_name = $3, role = $4, status = 'invited', updated_at = now() WHERE id = $1 RETURNING id`, [existing.id, firstName, lastName, body.role], db)
+      : await one(`INSERT INTO users (email, first_name, last_name, role, status) VALUES ($1,$2,$3,$4,'invited') RETURNING id`, [body.email, firstName, lastName, body.role], db);
     const row = await one(
       `INSERT INTO staff_invitations (user_id, token_hash, role, note, invited_by, expires_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, expires_at`,
       [user.id, sha256(token), body.role, body.note ?? null, req.auth!.user.id, new Date(Date.now() + config.inviteHours * 3_600_000)],

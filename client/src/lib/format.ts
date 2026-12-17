@@ -1,14 +1,15 @@
-const usd0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-const num = new Intl.NumberFormat('en-US');
+// Prices are stored in centavos (₱1 = 100) and shown in whole pesos.
+const php0 = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 });
+const num = new Intl.NumberFormat('en-PH');
 
-export const money = (cents: number | null | undefined) => (cents === null || cents === undefined ? '—' : usd0.format(cents / 100));
+export const money = (cents: number | null | undefined) => (cents === null || cents === undefined ? '—' : php0.format(cents / 100));
 export const compactMoney = (cents: number) => {
   const d = cents / 100;
-  if (d >= 1_000_000) return `$${(d / 1_000_000).toFixed(2)}M`;
-  if (d >= 10_000) return `$${(d / 1_000).toFixed(1)}K`;
-  return usd0.format(d);
+  if (d >= 1_000_000) return `₱${(d / 1_000_000).toFixed(2)}M`;
+  if (d >= 10_000) return `₱${(d / 1_000).toFixed(1)}K`;
+  return php0.format(d);
 };
-export const miles = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${num.format(n)} mi`);
+export const km = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${num.format(n)} km`);
 export const number = (n: number) => num.format(n);
 
 export function dateTime(iso: string | null | undefined) {
@@ -34,7 +35,7 @@ export function ago(iso: string | null | undefined) {
   return date(iso);
 }
 
-/** Parses "$34,900" or "34900" into cents. */
+/** Parses "₱1,250,000" or "1250000" into centavos. */
 export const toCents = (value: string) => {
   const n = Number(value.replace(/[^0-9.]/g, ''));
   return Number.isFinite(n) ? Math.round(n * 100) : NaN;

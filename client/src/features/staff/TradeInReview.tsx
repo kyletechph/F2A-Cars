@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { Icon } from '../../components/icons';
 import { BackLink, Button, Checkbox, ErrorState, Loading, Modal, SelectInput, StatusBadge, TextArea, TextInput, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
-import { date, dateTime, miles, money, toCents } from '../../lib/format';
+import { date, dateTime, km, money, toCents } from '../../lib/format';
 import type { StaffApplication } from '../../lib/types';
 
 interface Detail { tradeIn: StaffApplication; valuation: { lowCents: number; midCents: number; highCents: number }; policy: { defaultOfferValidityDays: number; secondReviewThresholdCents: number; requireSecondReview: boolean } }
@@ -51,6 +51,16 @@ export function TradeInReview() {
     },
   });
 
+  const complete = useMutation({
+    mutationFn: () => api.post(`/staff/trade-ins/${ref}/complete`),
+    onSuccess: () => {
+      toast('Trade-in completed');
+      qc.invalidateQueries({ queryKey: ['staff', 'trade-in', ref] });
+      qc.invalidateQueries({ queryKey: ['staff', 'trade-ins'] });
+    },
+    onError: (e: ApiError) => toast(e.message, 'error'),
+  });
+
   if (q.isLoading) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
   const { tradeIn: t, valuation, policy } = q.data!;
@@ -70,7 +80,7 @@ export function TradeInReview() {
         <div>
           <BackLink to="/staff/trade-ins">Back to appraisals</BackLink>
           <h1 className="h1">Make the next move clear.</h1>
-          <p>Trade-in {t.reference} / {t.customer?.name} · {car} · {miles(v.mileage)} <StatusBadge status={t.status} label={LABEL[t.status]} /></p>
+          <p>Trade-in {t.reference} / {t.customer?.name} · {car} · {km(v.mileage)} <StatusBadge status={t.status} label={LABEL[t.status]} /></p>
         </div>
       </div>
 
@@ -79,7 +89,7 @@ export function TradeInReview() {
           <h2 className="h3">Vehicle</h2>
           <dl className="kv small">
             <dt>VIN</dt><dd className="mono">{v.vin}</dd>
-            <dt>Mileage</dt><dd>{miles(v.mileage)}</dd>
+            <dt>Mileage</dt><dd>{km(v.mileage)}</dd>
             <dt>Ownership</dt><dd style={{ textTransform: 'capitalize' }}>{t.details.ownership}</dd>
             <dt>ZIP</dt><dd>{t.details.zip}</dd>
           </dl>
@@ -123,13 +133,13 @@ export function TradeInReview() {
             <section className="card stack">
               <span className="eyebrow">01 · Approve</span>
               <h2 className="h2">Send this offer?</h2>
-              <TextInput label="Offer amount (USD)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={t.status === 'pending_second_review'} />
+              <TextInput label="Offer amount (₱)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={t.status === 'pending_second_review'} />
               <TextInput label="Offer expires" type="date" value={expires} min={dayIso(new Date(Date.now() + 86_400_000))} onChange={(e) => setExpires(e.target.value)} disabled={t.status === 'pending_second_review'} />
               <TextInput label="Internal note (optional)" value={approveNote} onChange={(e) => setApproveNote(e.target.value)} />
               <p className="xs muted">The customer receives the offer in My Garage and by email. Acceptance and inspection are still required.</p>
               {needsSecond && <div className="alert warn small">Above {money(policy.secondReviewThresholdCents)}: this will go to a second reviewer before the customer sees it.</div>}
               <Checkbox checked={verified} onChange={setVerified}>I’ve verified the amount and appraisal.</Checkbox>
-              <Button disabled={!verified || !Number.isFinite(cents) || cents < 10_000 || ownEscalation} onClick={() => setConfirm('approve')}>{needsSecond ? 'Escalate for second review' : 'Confirm & send offer'}</Button>
+              <Button disabled={!verified || !Number.isFinite(cents) || cents < 100_000 || ownEscalation} onClick={() => setConfirm('approve')}>{needsSecond ? 'Escalate for second review' : 'Confirm & send offer'}</Button>
               <span className="xs muted">Approval is recorded with your identity and valuation snapshot.</span>
             </section>
             <section className="card stack">
@@ -156,6 +166,12 @@ export function TradeInReview() {
           {t.offerCents && <p>Offer <strong>{money(t.offerCents)}</strong>{t.offerExpiresAt && <> · valid until {date(t.offerExpiresAt)}</>}</p>}
           {t.customerMessage && <p className="small silver">Message to customer: “{t.customerMessage}”</p>}
           {t.status === 'info_requested' && <p className="small silver">Waiting for the customer to reply.</p>}
+          {t.status === 'accepted' && (
+            <>
+              <p className="small silver">Accepted {t.details.acceptedUse === 'apply' ? 'as credit toward a car. It completes with that purchase’s handover.' : 'as a cash sale. Complete it once the car is inspected, received and paid for.'}</p>
+              {can('tradeins.decide') && t.details.acceptedUse !== 'apply' && <Button style={{ alignSelf: 'flex-start' }} loading={complete.isPending} onClick={() => complete.mutate()}>Mark car received & paid</Button>}
+            </>
+          )}
           {!can('tradeins.decide') && <p className="small muted">Your role can view appraisals but not decide them.</p>}
         </section>
       )}

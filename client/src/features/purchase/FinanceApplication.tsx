@@ -107,8 +107,8 @@ export function FinanceApplication() {
             <h2 className="h2">Employment & housing</h2>
             <SelectInput label="Employment status" value={f.employmentStatus} onChange={set('employmentStatus')} options={EMPLOYMENT} />
             <div className="grid-2">
-              <TextInput label="Annual income" inputMode="decimal" placeholder="$78,000" value={f.annualIncome} onChange={set('annualIncome')} error={err('annualIncomeCents')} />
-              <TextInput label="Monthly housing" inputMode="decimal" placeholder="$1,800" value={f.monthlyHousing} onChange={set('monthlyHousing')} error={err('monthlyHousingCents')} />
+              <TextInput label="Annual income" inputMode="decimal" placeholder="₱600,000" value={f.annualIncome} onChange={set('annualIncome')} error={err('annualIncomeCents')} />
+              <TextInput label="Monthly housing" inputMode="decimal" placeholder="₱15,000" value={f.monthlyHousing} onChange={set('monthlyHousing')} error={err('monthlyHousingCents')} />
             </div>
             <div className="alert brand small">
               <div><strong>You stay in control.</strong><br />Review the lender disclosures before authorizing a credit inquiry. Additional identity details are collected securely if needed.</div>

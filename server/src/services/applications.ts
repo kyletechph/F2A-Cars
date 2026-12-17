@@ -36,6 +36,11 @@ export const TRADE_IN_STATUS_LABELS: Record<string, string> = {
   completed: 'Completed',
 };
 
+/** Marks trade-in offers past their expiry date as expired, so every list and report agrees. */
+export async function expireOffers(db: Db = pool) {
+  await query(`UPDATE applications SET status = 'expired', updated_at = now() WHERE kind = 'trade_in' AND status = 'offer_sent' AND offer_expires_at < now()`, [], db);
+}
+
 export async function nextReference(kind: 'purchase' | 'trade_in', db: Db) {
   const seq = kind === 'purchase' ? 'purchase_ref_seq' : 'tradein_ref_seq';
   const row = await one<{ n: number }>(`SELECT nextval('${seq}')::int AS n`, [], db);

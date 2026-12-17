@@ -6,7 +6,7 @@ import { money, toCents } from '../../lib/format';
 import { ReauthField, WsHead } from './shared';
 
 interface Settings {
-  businessName: string; supportEmail: string; supportPhone: string; currency: 'USD'; timeZone: string;
+  businessName: string; supportEmail: string; supportPhone: string; currency: 'PHP'; timeZone: string;
   security: { requireMfa: true; revokeSessionsOnRoleChange: boolean; reauthForRoleEdits: boolean; idleTimeoutMinutes: number; maxSessionHours: number };
   communications: { applicationStatus: boolean; tradeInOffers: boolean; documentRequests: boolean; deliveryReminders: boolean; replyTo: string };
   appraisal: { defaultOfferValidityDays: number; secondReviewThresholdCents: number; requireSecondReview: boolean };
@@ -71,14 +71,14 @@ export function WorkspaceSettings() {
             <TextInput label="Support email" type="email" value={s.supportEmail} onChange={(e) => setS({ ...s, supportEmail: e.target.value })} />
             <TextInput label="Support phone" value={s.supportPhone} onChange={(e) => setS({ ...s, supportPhone: e.target.value })} />
             <div className="grid-2">
-              <SelectInput label="Currency" value="USD" disabled options={[{ value: 'USD', label: 'USD ($)' }]} />
-              <SelectInput label="Time zone" value={s.timeZone} onChange={(e) => setS({ ...s, timeZone: e.target.value })} options={[['America/Los_Angeles', 'Pacific Time'], ['America/Denver', 'Mountain Time'], ['America/Chicago', 'Central Time'], ['America/New_York', 'Eastern Time']].map(([value, label]) => ({ value, label }))} />
+              <SelectInput label="Currency" value="PHP" disabled options={[{ value: 'PHP', label: 'Philippine peso (₱)' }]} />
+              <SelectInput label="Time zone" value={s.timeZone} onChange={(e) => setS({ ...s, timeZone: e.target.value })} options={[['Asia/Manila', 'Philippine Time (UTC+8)']].map(([value, label]) => ({ value, label }))} />
             </div>
           </section>
           <section className="card stack">
             <h2 className="h2">Appraisal & offer policies</h2>
             <SelectInput label="Default offer validity" value={String(s.appraisal.defaultOfferValidityDays)} onChange={(e) => upd('appraisal', { defaultOfferValidityDays: Number(e.target.value) })} options={[3, 5, 7, 10, 14].map((d) => ({ value: String(d), label: `${d} days` }))} />
-            <TextInput label="Second-review threshold (USD)" inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} hint={`Offers at or above ${money(toCents(threshold) || 0)} need a second reviewer.`} />
+            <TextInput label="Second-review threshold (₱)" inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} hint={`Offers at or above ${money(toCents(threshold) || 0)} need a second reviewer.`} />
             <Checkbox checked={s.appraisal.requireSecondReview} onChange={(v) => upd('appraisal', { requireSecondReview: v })}>Require another reviewer above threshold</Checkbox>
             <p className="xs muted">A reviewer cannot approve their own escalation. Policy changes affect new offers, not existing accepted terms.</p>
           </section>

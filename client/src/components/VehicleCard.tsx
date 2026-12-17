@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { api } from '../lib/api';
 import { useCompare } from '../lib/compare';
-import { miles, money } from '../lib/format';
+import { km, money } from '../lib/format';
 import type { Vehicle } from '../lib/types';
 import { Icon } from './icons';
 import { useToast } from './ui';
@@ -45,7 +45,7 @@ export function VehicleCard({ v, saved }: { v: Vehicle; saved?: ReturnType<typeo
     <article className="vcard">
       <div className="photo">
         <Link to={`/cars/${v.stockId}`} tabIndex={-1} aria-hidden>
-          <img src={v.photos[0] ?? '/vehicles/volvo-xc60-1.jpg'} alt="" loading="lazy" />
+          <img src={v.photos[0] ?? '/f2a-logo.png'} alt="" loading="lazy" style={v.photos[0] ? undefined : { objectFit: 'contain', padding: '15%' }} />
         </Link>
         {saved && (
           <button className="save" aria-pressed={isSaved} aria-label={isSaved ? `Remove ${v.title} from saved` : `Save ${v.title}`} onClick={() => saved.toggle(v.stockId)}>
@@ -67,7 +67,7 @@ export function VehicleCard({ v, saved }: { v: Vehicle; saved?: ReturnType<typeo
         <h3 className="h3" style={{ fontSize: 20 }}>
           <Link to={`/cars/${v.stockId}`}>{v.title}</Link>
         </h3>
-        <p className="small silver">{[v.trim, miles(v.mileage)].filter(Boolean).join(' · ')}</p>
+        <p className="small silver">{[v.trim, km(v.mileage)].filter(Boolean).join(' · ')}</p>
         <div className="row-between" style={{ marginTop: 'auto', paddingTop: 8 }}>
           <span className="price">{money(v.priceCents)}</span>
           <Link to={`/cars/${v.stockId}`} className="arrow-link small">View car <Icon.ArrowUpRight size={14} /></Link>

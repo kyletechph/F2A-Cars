@@ -11,6 +11,7 @@ import type { Permission } from '../lib/types';
 const NAV: { to: string; label: string; icon: keyof typeof Icon; permission?: Permission; end?: boolean }[] = [
   { to: '/staff', label: 'Overview', icon: 'Grid', end: true },
   { to: '/staff/inventory', label: 'Inventory', icon: 'Car', permission: 'inventory.view' },
+  { to: '/staff/inquiries', label: 'Inquiries', icon: 'Help', permission: 'inquiries.view' },
   { to: '/staff/applications', label: 'Applications', icon: 'File', permission: 'applications.view' },
   { to: '/staff/trade-ins', label: 'Trade-ins', icon: 'Swap', permission: 'tradeins.view' },
   { to: '/staff/users', label: 'Users & access', icon: 'Users', permission: 'staff.manage' },
@@ -22,6 +23,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/staff\/inventory\/new/, 'Vehicle editor'],
   [/^\/staff\/inventory\/.+/, 'Vehicle editor'],
   [/^\/staff\/inventory/, 'Inventory management'],
+  [/^\/staff\/inquiries/, 'Customer inquiries'],
   [/^\/staff\/applications\/.+/, 'Application review'],
   [/^\/staff\/applications/, 'Purchase applications'],
   [/^\/staff\/trade-ins\/.+/, 'Appraisal decisions'],

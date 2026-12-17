@@ -12,13 +12,14 @@ import { catalogRouter } from './routes/catalog.js';
 import { customerRouter } from './routes/customer.js';
 import { adminRouter } from './routes/staff/admin.js';
 import { applicationsRouter } from './routes/staff/applications.js';
+import { inquiriesRouter } from './routes/staff/inquiries.js';
 import { inventoryRouter } from './routes/staff/inventory.js';
 import { tradeInsRouter } from './routes/staff/tradeins.js';
 import { usersRouter } from './routes/staff/users.js';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use((req, res, next) => {
@@ -54,6 +55,7 @@ export function createApp() {
   staff.use(requireStaff, auditStaffMutations);
   staff.use('/', adminRouter);
   staff.use('/inventory', inventoryRouter);
+  staff.use('/inquiries', inquiriesRouter);
   staff.use('/applications', applicationsRouter);
   staff.use('/trade-ins', tradeInsRouter);
   staff.use('/users', usersRouter);

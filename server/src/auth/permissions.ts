@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   'inventory.view',
   'inventory.edit',
   'inventory.publish',
+  'inquiries.view',
   'tradeins.view',
   'tradeins.decide',
   'applications.view',
@@ -26,7 +27,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 const rolePermissions: Record<Role, readonly Permission[]> = {
   customer: [],
-  inventory_manager: ['workspace.access', 'inventory.view', 'inventory.edit', 'inventory.publish', 'reports.view'],
+  inventory_manager: ['workspace.access', 'inventory.view', 'inventory.edit', 'inventory.publish', 'inquiries.view', 'reports.view'],
   appraisal_reviewer: ['workspace.access', 'inventory.view', 'tradeins.view', 'tradeins.decide', 'reports.view'],
   administrator: PERMISSIONS,
 };

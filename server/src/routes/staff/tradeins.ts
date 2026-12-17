@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { one, query, transaction } from '../../db/pool.js';
 import { conflict, forbidden, notFound, param, parse, unprocessable } from '../../lib/http.js';
 import { requirePermission } from '../../middleware/auth.js';
-import { addEvent, loadApplication, notify, serializeApplication } from '../../services/applications.js';
+import { addEvent, expireOffers, loadApplication, notify, serializeApplication } from '../../services/applications.js';
 import { recordAudit } from '../../services/audit.js';
 import { getSettings } from '../../services/settings.js';
 import { actorName } from './common.js';
@@ -19,22 +19,26 @@ export function referenceValuation(details: any) {
   const v = details?.vehicle ?? {};
   const c = details?.condition ?? {};
   const age = Math.max(0, new Date().getFullYear() - (v.year ?? new Date().getFullYear()));
-  const base: Record<string, number> = { Honda: 2_600_000, Volvo: 4_800_000, BMW: 4_500_000, Toyota: 2_900_000, Tesla: 4_400_000 };
-  let cents = (base[v.make] ?? 2_800_000) * Math.pow(0.86, age);
-  cents -= Math.max(0, (v.mileage ?? 0) - age * 12_000) * 6; // 6¢ per mile above typical
+  // Rough Philippine new-car values in centavos (₱1 = 100), depreciated ~14% a year.
+  const base: Record<string, number> = { Toyota: 140_000_000, Honda: 130_000_000, Mitsubishi: 135_000_000, Nissan: 125_000_000, Ford: 160_000_000, Hyundai: 120_000_000, Suzuki: 90_000_000, Mazda: 140_000_000, Isuzu: 160_000_000, Volvo: 350_000_000, BMW: 350_000_000 };
+  let cents = (base[v.make] ?? 120_000_000) * Math.pow(0.86, age);
+  cents -= Math.max(0, (v.mileage ?? 0) - age * 15_000) * 200; // ₱2 per km above a typical 15,000 km a year
   const condition: Record<string, number> = { excellent: 1.04, good: 1, fair: 0.9, rough: 0.75 };
   cents *= condition[c.overall] ?? 1;
   if (c.accidents === 'minor') cents *= 0.94;
   if (c.accidents === 'major') cents *= 0.8;
-  if (c.warningLights) cents -= 60_000;
-  if (c.keys === 1) cents -= 25_000;
-  if (c.tires === 'worn') cents -= 50_000;
-  if (c.smoker) cents -= 40_000;
-  const mid = Math.max(50_000, Math.round(cents / 10_000) * 10_000);
-  return { lowCents: Math.round(mid * 0.94 / 10_000) * 10_000, midCents: mid, highCents: Math.round(mid * 1.05 / 10_000) * 10_000 };
+  if (c.warningLights) cents -= 3_000_000;
+  if (c.keys === 1) cents -= 1_000_000;
+  if (c.tires === 'worn') cents -= 2_000_000;
+  if (c.smoker) cents -= 2_000_000;
+  // Round to the nearest ₱1,000.
+  const round = (n: number) => Math.round(n / 100_000) * 100_000;
+  const mid = Math.max(2_000_000, round(cents));
+  return { lowCents: round(mid * 0.94), midCents: mid, highCents: round(mid * 1.05) };
 }
 
 tradeInsRouter.get('/', async (req, res) => {
+  await expireOffers();
   const f = parse(
     z.object({ tab: z.enum(['review', 'offers', 'closed']).default('review'), q: z.string().trim().max(80).optional(), page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(50).default(10) }),
     req.query,
@@ -79,6 +83,7 @@ tradeInsRouter.get('/', async (req, res) => {
 });
 
 tradeInsRouter.get('/:ref', async (req, res) => {
+  await expireOffers();
   const app = await loadApplication({ reference: param(req, 'ref'), kind: 'trade_in' });
   if (app.status === 'draft') throw notFound();
   const settings = await getSettings();
@@ -90,7 +95,7 @@ tradeInsRouter.get('/:ref', async (req, res) => {
 });
 
 const decisionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('approve'), version: z.number().int(), amountCents: z.number().int().min(10_000).max(50_000_000), expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), verified: z.literal(true), note: z.string().trim().max(1000).optional() }),
+  z.object({ type: z.literal('approve'), version: z.number().int(), amountCents: z.number().int().min(100_000).max(5_000_000_000), expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), verified: z.literal(true), note: z.string().trim().max(1000).optional() }),
   z.object({ type: z.literal('request_info'), version: z.number().int(), requestType: z.enum(['service_history', 'photos', 'title', 'payoff', 'other']), message: z.string().trim().min(5).max(1000) }),
   z.object({ type: z.literal('decline'), version: z.number().int(), reason: z.enum(['condition', 'title_issue', 'market', 'mileage', 'other']), message: z.string().trim().min(10).max(1000) }),
 ]);
@@ -126,7 +131,7 @@ tradeInsRouter.post('/:ref/decision', requirePermission('tradeins.decide'), asyn
           [JSON.stringify({ secondReview: { requestedBy: me.id, requestedByName: actorName(req), amountCents: body.amountCents, expiresOn: body.expiresOn ?? null, at: new Date().toISOString() } }), app.id],
           db,
         );
-        await addEvent(db, app.id, `Escalated for second review · $${(body.amountCents / 100).toLocaleString('en-US')}`, me.id, false);
+        await addEvent(db, app.id, `Escalated for second review · ₱${(body.amountCents / 100).toLocaleString('en-PH')}`, me.id, false);
         await recordAudit(req, { action: 'Trade-in offer escalated', resourceType: 'trade_in', resourceId: app.reference, resourceLabel: label, before: { status: app.status }, after: { status: 'pending_second_review', amountCents: body.amountCents, valuation } }, db);
         return 'pending_second_review';
       }
@@ -140,8 +145,8 @@ tradeInsRouter.post('/:ref/decision', requirePermission('tradeins.decide'), asyn
         [body.amountCents, expires, JSON.stringify({ valuation: { ...valuation, approvedBy: me.id, approvedAt: new Date().toISOString(), note: body.note ?? null } }), app.id],
         db,
       );
-      await addEvent(db, app.id, `Offer ready · $${(body.amountCents / 100).toLocaleString('en-US')}`, me.id);
-      if (settings.communications.tradeInOffers) await notify(db, app.customer_id, 'Your trade-in offer is ready', `We can offer $${(body.amountCents / 100).toLocaleString('en-US')} for your ${label}.`, `/garage/trade-ins/${app.reference}`);
+      await addEvent(db, app.id, `Offer ready · ₱${(body.amountCents / 100).toLocaleString('en-PH')}`, me.id);
+      if (settings.communications.tradeInOffers) await notify(db, app.customer_id, 'Your trade-in offer is ready', `We can offer ₱${(body.amountCents / 100).toLocaleString('en-PH')} for your ${label}.`, `/garage/trade-ins/${app.reference}`);
       await recordAudit(req, { action: secondStep ? 'Trade-in offer approved (second review)' : 'Trade-in offer approved', resourceType: 'trade_in', resourceId: app.reference, resourceLabel: label, before: { status: app.status, offerCents: app.offer_cents }, after: { status: 'offer_sent', offerCents: body.amountCents, expiresAt: expires.toISOString(), valuationSnapshot: valuation } }, db);
       return 'offer_sent';
     }
@@ -165,4 +170,23 @@ tradeInsRouter.post('/:ref/decision', requirePermission('tradeins.decide'), asyn
 
   const app = await loadApplication({ reference: param(req, 'ref') });
   res.json({ outcome: result, tradeIn: await serializeApplication(app, undefined, { staff: true }) });
+});
+
+/** Closes an accepted trade-in once the car has been inspected and received (and paid for, if sold for cash). */
+tradeInsRouter.post('/:ref/complete', requirePermission('tradeins.decide'), async (req, res) => {
+  const body = parse(z.object({ note: z.string().trim().max(500).optional() }), req.body ?? {});
+  await transaction(async (db) => {
+    const app = await loadApplication({ reference: param(req, 'ref'), kind: 'trade_in' }, db, true);
+    if (app.status !== 'accepted') throw conflict('Only accepted offers can be completed.');
+    if (app.details.acceptedUse === 'apply') {
+      const open = await one(`SELECT reference FROM applications WHERE linked_trade_in = $1 AND status NOT IN ('cancelled','completed')`, [app.id], db);
+      if (open) throw conflict(`This credit is part of purchase ${open.reference}; it completes when that handover is done.`);
+    }
+    await query(`UPDATE applications SET status = 'completed', version = version + 1, updated_at = now() WHERE id = $1`, [app.id], db);
+    await addEvent(db, app.id, 'Car received · trade-in complete', req.auth!.user.id);
+    await notify(db, app.customer_id, 'Trade-in complete', 'Thanks! Your car has been received and your trade-in is complete.', `/garage/trade-ins/${app.reference}`);
+    await recordAudit(req, { action: 'Trade-in completed', resourceType: 'trade_in', resourceId: app.reference, before: { status: 'accepted' }, after: { status: 'completed', use: app.details.acceptedUse }, reason: body.note }, db);
+  });
+  const app = await loadApplication({ reference: param(req, 'ref') });
+  res.json({ tradeIn: await serializeApplication(app, undefined, { staff: true }) });
 });

@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { Icon } from '../../components/icons';
 import { Button, ButtonLink, Empty, ErrorState, Loading, Pager, StatusBadge, useToast } from '../../components/ui';
 import { api, download, qs } from '../../lib/api';
-import { date, miles, money } from '../../lib/format';
+import { date, km, money } from '../../lib/format';
 import type { StaffVehicle } from '../../lib/types';
 import { Stat, WsHead } from './shared';
 
@@ -95,7 +95,7 @@ export function InventoryManagement() {
                           <img src={v.photos[0] ?? '/f2a-logo.png'} alt="" style={{ width: 64, height: 43, objectFit: 'cover', borderRadius: 4 }} />
                           <div className="stack-sm" style={{ gap: 0 }}>
                             <strong>{v.year} {v.make} {v.model}</strong>
-                            <span className="xs silver">{[v.trim, v.exteriorColor, miles(v.mileage)].filter(Boolean).join(' · ')}</span>
+                            <span className="xs silver">{[v.trim, v.exteriorColor, km(v.mileage)].filter(Boolean).join(' · ')}</span>
                             <span className="xs muted">{v.stockId} · Added {date(v.createdAt, { month: 'short', day: 'numeric' })}</span>
                           </div>
                         </div>

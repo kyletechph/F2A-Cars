@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BackLink, Button, ErrorState, Loading, SelectInput, Steps } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
-import { miles, money } from '../../lib/format';
+import { km, money } from '../../lib/format';
 import type { Application, Vehicle } from '../../lib/types';
 
 const APR = 8.4;
@@ -16,8 +16,8 @@ export function PurchaseOptions() {
   const { stockId = '' } = useParams();
   const navigate = useNavigate();
   const [method, setMethod] = useState<'finance' | 'cash'>('finance');
-  const [down, setDown] = useState(400_000);
-  const [term, setTerm] = useState(72);
+  const [down, setDown] = useState(10_000_000);
+  const [term, setTerm] = useState(60);
   const [tradeRef, setTradeRef] = useState('');
   const vehicle = useQuery({ queryKey: ['vehicle', stockId], queryFn: () => api.get<{ vehicle: Vehicle }>(`/vehicles/${stockId}`) });
   const tradeIns = useQuery({ queryKey: ['trade-ins'], queryFn: () => api.get<{ items: Application[] }>('/me/trade-ins') });
@@ -48,7 +48,7 @@ export function PurchaseOptions() {
         <div className="card card-tight row-between">
           <div className="stack-sm" style={{ gap: 2 }}>
             <strong>{v.title}</strong>
-            <span className="small silver">{v.trim} · {miles(v.mileage)} · {v.stockId}</span>
+            <span className="small silver">{v.trim} · {km(v.mileage)} · {v.stockId}</span>
           </div>
           <div style={{ textAlign: 'right' }}><span className="xs muted">Vehicle price</span><div className="h3">{money(price)}</div></div>
         </div>
@@ -63,7 +63,7 @@ export function PurchaseOptions() {
               <span className="small silver">{money(down)} down · {term} months · {APR.toFixed(2)}% APR</span>
               {method === 'finance' && (
                 <div className="grid-2" style={{ marginTop: 8 }}>
-                  <SelectInput label="Down payment" value={String(down)} onChange={(e) => setDown(Number(e.target.value))} options={[0, 200_000, 400_000, 600_000, 800_000, 1_000_000].filter((d) => d < price).map((d) => ({ value: String(d), label: money(d) }))} />
+                  <SelectInput label="Down payment" value={String(down)} onChange={(e) => setDown(Number(e.target.value))} options={[0, 5_000_000, 10_000_000, 20_000_000, 30_000_000, 50_000_000].filter((d) => d < price).map((d) => ({ value: String(d), label: money(d) }))} />
                   <SelectInput label="Term" value={String(term)} onChange={(e) => setTerm(Number(e.target.value))} options={[36, 48, 60, 72].map((t) => ({ value: String(t), label: `${t} months` }))} />
                 </div>
               )}

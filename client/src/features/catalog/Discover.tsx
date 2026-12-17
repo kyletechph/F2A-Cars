@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Icon } from '../../components/icons';
 import { useSaved, VehicleCard, VehicleGridSkeleton } from '../../components/VehicleCard';
-import { ErrorState } from '../../components/ui';
+import { Empty, ErrorState } from '../../components/ui';
 import { api } from '../../lib/api';
 import type { Paged, Vehicle } from '../../lib/types';
 
@@ -49,8 +49,12 @@ export function Discover() {
                 <Link to={`/cars/${hero.stockId}`} className="arrow-link">Explore the car <Icon.ArrowUpRight size={14} /></Link>
               </div>
             </div>
-          ) : (
+          ) : featured.isLoading ? (
             <div className="hero-photo skeleton" />
+          ) : (
+            <div className="hero-photo" style={{ display: 'grid', placeItems: 'center', background: 'var(--panel)' }}>
+              <img src="/f2a-logo.png" alt="F2A Quality Cars" style={{ width: '40%', height: 'auto', objectFit: 'contain' }} />
+            </div>
           )}
         </div>
       </section>
@@ -64,7 +68,9 @@ export function Discover() {
             </div>
             <Link to="/inventory" className="arrow-link">View all inventory <Icon.ArrowRight size={16} /></Link>
           </div>
-          {featured.isLoading ? <VehicleGridSkeleton /> : featured.isError ? <ErrorState error={featured.error} retry={featured.refetch} /> : (
+          {featured.isLoading ? <VehicleGridSkeleton /> : featured.isError ? <ErrorState error={featured.error} retry={featured.refetch} /> : featured.data!.items.length === 0 ? (
+            <Empty icon={<Icon.Car />} title="New arrivals are on the way.">Check back soon, or message us and we’ll help you find the right car.</Empty>
+          ) : (
             <div className="grid-3">{featured.data!.items.map((v) => <VehicleCard key={v.id} v={v} saved={saved} />)}</div>
           )}
         </div>

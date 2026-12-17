@@ -47,6 +47,12 @@ export function VehicleEditor() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [vinNote, setVinNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Set right before navigating away after a successful save, so the unsaved-changes guard lets it through.
+  const leavingAfterSave = useRef(false);
+
+  useEffect(() => {
+    leavingAfterSave.current = false;
+  }, [stockId]);
 
   useEffect(() => {
     if (q.data) {
@@ -57,7 +63,7 @@ export function VehicleEditor() {
   }, [q.data]);
 
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && editable && currentLocation.pathname !== nextLocation.pathname);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => !leavingAfterSave.current && dirty && editable && currentLocation.pathname !== nextLocation.pathname);
 
   if (!isNew && q.isLoading) return <Loading />;
   if (!isNew && q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
@@ -96,7 +102,8 @@ export function VehicleEditor() {
         setBaseline(form);
         toast(`Draft ${r.vehicle.stockId} created`);
         qc.invalidateQueries({ queryKey: ['staff', 'inventory'] });
-        setTimeout(() => navigate(`/staff/inventory/${r.vehicle.stockId}`, { replace: true }));
+        leavingAfterSave.current = true;
+        navigate(`/staff/inventory/${r.vehicle.stockId}`, { replace: true });
       } else {
         const r = await api.patch<{ vehicle: StaffVehicle; checklist: Checklist }>(`/staff/inventory/${stockId}`, { ...toPayload(form), version: v!.version });
         applyResult(r);
@@ -105,7 +112,7 @@ export function VehicleEditor() {
     } catch (e) {
       const err = e as ApiError;
       if (err.status === 409 && (err.details as { latest?: StaffVehicle })?.latest) setConflict((err.details as { latest: StaffVehicle }).latest);
-      else setErrors({ ...err.fieldErrors(), form: err.message });
+      else setErrors({ ...err.fieldErrors(), form: Array.isArray(err.details) && (err.details as { label?: string }[])[0]?.label ? `${err.message} Missing: ${(err.details as { label: string }[]).map((d) => d.label.toLowerCase()).join(', ')}.` : err.message });
     } finally {
       setBusy(null);
     }
@@ -170,7 +177,7 @@ export function VehicleEditor() {
           <section className="card stack">
             <div className="row-between"><h2 className="h2">Vehicle details</h2>{v && <StatusBadge status={v.status} />}</div>
             <div className="row" style={{ alignItems: 'flex-end' }}>
-              <div className="grow"><TextInput label="VIN" value={form.vin} onChange={(e) => setForm({ ...form, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17) })} error={errors.vin} success={vinNote ?? undefined} disabled={readOnly} className="input mono" /></div>
+              <div className="grow"><TextInput label="VIN or chassis number" value={form.vin} onChange={(e) => setForm({ ...form, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20) })} error={errors.vin} success={vinNote ?? undefined} disabled={readOnly} className="input mono" /></div>
               {!readOnly && <Button variant="secondary" onClick={decodeVin} disabled={form.vin.length !== 17} style={{ marginBottom: vinNote || errors.vin ? 22 : 0 }}>Decode</Button>}
             </div>
             <div className="grid-3">
@@ -180,7 +187,7 @@ export function VehicleEditor() {
             </div>
             <div className="grid-3">
               <TextInput label="Trim" value={form.trim} onChange={set('trim')} disabled={readOnly} />
-              <TextInput label="Mileage" inputMode="numeric" value={form.mileage} onChange={set('mileage')} error={errors.mileage} disabled={readOnly} />
+              <TextInput label="Mileage (km)" inputMode="numeric" value={form.mileage} onChange={set('mileage')} error={errors.mileage} disabled={readOnly} />
               <TextInput label="Exterior color" value={form.exteriorColor} onChange={set('exteriorColor')} disabled={readOnly} />
             </div>
             <div className="grid-3">
@@ -227,7 +234,7 @@ export function VehicleEditor() {
         <div className="stack">
           <section className="card stack">
             <h2 className="h3">Pricing</h2>
-            <TextInput label="Asking price (USD)" inputMode="decimal" value={form.price} onChange={set('price')} error={errors.priceCents} disabled={readOnly} />
+            <TextInput label="Asking price (₱)" inputMode="decimal" value={form.price} onChange={set('price')} error={errors.priceCents} disabled={readOnly} />
             <TextInput label="Acquisition cost (internal)" inputMode="decimal" value={form.cost} onChange={set('cost')} hint="Internal costs are never shown to customers." disabled={readOnly} />
             {margin !== null && Number.isFinite(margin) && <p className="small silver">Gross margin at asking: <strong style={{ color: margin >= 0 ? 'var(--ok)' : 'var(--danger)' }}>{money(margin)}</strong></p>}
           </section>

@@ -12,8 +12,8 @@ import { getSettings } from '../services/settings.js';
 
 export const authRouter = Router();
 
-const limiter = (max: number) =>
-  rateLimit({ windowMs: 15 * 60_000, limit: max, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Too many attempts. Please wait a few minutes and try again.' } } });
+const limiter = (max: number, scaled = false) =>
+  rateLimit({ windowMs: 15 * 60_000, limit: scaled ? max * config.authRateLimitScale : max, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Too many attempts. Please wait a few minutes and try again.' } } });
 
 const password = z.string().min(10, 'Use at least 10 characters.').max(200);
 const email = z.string().trim().toLowerCase().email('Enter a valid email address.');
@@ -45,7 +45,7 @@ authRouter.get('/me', (req, res) => {
   });
 });
 
-authRouter.post('/register', limiter(20), async (req, res) => {
+authRouter.post('/register', limiter(20, true), async (req, res) => {
   const body = parse(
     z.object({ firstName: z.string().trim().min(1).max(80), lastName: z.string().trim().min(1).max(80), email, password, marketingOptIn: z.boolean().optional() }),
     req.body,
@@ -66,9 +66,19 @@ authRouter.post('/register', limiter(20), async (req, res) => {
   res.status(201).json({ user: publicUser({ id: user.id, email: user.email, firstName: user.first_name, lastName: user.last_name, role: user.role }) });
 });
 
-authRouter.post('/login', limiter(30), async (req, res) => {
+authRouter.post('/login', limiter(30, true), async (req, res) => {
   const body = parse(z.object({ email, password: z.string().min(1).max(200) }), req.body);
   const user = await one('SELECT * FROM users WHERE email = $1', [body.email]);
+  if (user) {
+    // Per-account limit, so changing IP addresses doesn't allow unlimited password guesses.
+    const recent = await one<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit_logs WHERE actor_id = $1 AND action = 'Sign-in failed' AND occurred_at > now() - interval '15 minutes'`,
+      [user.id],
+    );
+    if (recent!.n >= config.maxFailedSignInsPerAccount) {
+      throw new HttpError(429, 'rate_limited', 'Too many attempts for this account. Wait 15 minutes, or reset your password.');
+    }
+  }
   const ok = await checkPassword(body.password, user?.password_hash);
 
   if (!user || !ok || user.status !== 'active') {
@@ -99,7 +109,7 @@ authRouter.post('/login', limiter(30), async (req, res) => {
 });
 
 /** Step 2 of 2 for staff. Rate-limited; the session only becomes usable after this succeeds. */
-authRouter.post('/mfa/verify', limiter(20), async (req, res) => {
+authRouter.post('/mfa/verify', limiter(20, true), async (req, res) => {
   const { code } = parse(z.object({ code: z.string().trim() }), req.body);
   const auth = req.auth;
   if (!auth || (auth.session.stage !== 'mfa_pending' && auth.session.stage !== 'mfa_enrollment')) throw unauthorized('Your sign-in expired. Please start again.');

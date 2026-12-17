@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Icon } from '../../components/icons';
 import { Empty, ErrorState, Loading, Pager, StatusBadge } from '../../components/ui';
 import { api, qs } from '../../lib/api';
-import { ago, miles, money } from '../../lib/format';
+import { ago, km, money } from '../../lib/format';
 import { Footnote, WsHead } from './shared';
 
 interface Row { reference: string; customer: string; vehicle: string; mileage: number; condition: string; status: string; offerCents: number | null; submittedAt: string; valuation: { lowCents: number; midCents: number; highCents: number } }
@@ -50,7 +50,7 @@ export function TradeIns() {
                   {list.data!.items.map((r) => (
                     <tr key={r.reference}>
                       <td><span className="mono xs silver">{r.reference}</span><br /><strong>{r.customer}</strong></td>
-                      <td>{r.vehicle}<br /><span className="xs muted">{miles(r.mileage)}</span></td>
+                      <td>{r.vehicle}<br /><span className="xs muted">{km(r.mileage)}</span></td>
                       <td style={{ textTransform: 'capitalize' }}>{r.condition ?? '—'}</td>
                       <td className="mono small">{r.offerCents ? <strong>{money(r.offerCents)}</strong> : `${money(r.valuation.lowCents)}–${money(r.valuation.highCents)}`}</td>
                       <td><StatusBadge status={r.status} label={LABEL[r.status]} /></td>

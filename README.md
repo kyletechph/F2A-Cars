@@ -1,6 +1,6 @@
 # F2A Quality Cars
 
-> **Example project.** A demo website for a fictional car dealership, F2A Quality Cars. All cars, customers and staff in it are sample data.
+> **Example project.** A dealership website built for F2A Quality Cars (Timog, Quezon City). It starts empty: the owner adds real cars from the staff workspace. Optional demo data is included for trying it out.
 
 A full-stack dealership website with two sides: a **customer portal** for finding, buying and trading in cars, and a separate **staff workspace**, protected by sign-in codes, for running the showroom.
 
@@ -17,12 +17,13 @@ server/   Node.js + Express 5 + PostgreSQL · zod · bcrypt · TOTP (otplib)
 - Browse, search, filter and sort cars, with photo galleries and side-by-side comparison of up to 3 cars
 - Save favourite cars and send inquiries
 - My Garage: track purchases, trade-ins and notifications in one place
-- Buy a car with financing or cash, upload documents, sign the agreement and book delivery
-- Trade in a car: VIN lookup, condition questions, then accept or decline the offer
+- Buy a car with financing or cash, upload documents, review and sign the agreement, and book delivery
+- Trade in a car (VIN or chassis number), answer condition questions, then accept or decline the offer
 
 **For staff**
 - Overview dashboard with stats and a work queue
 - Inventory management: add cars, upload photos, run the publishing checklist
+- Customer inquiries inbox, so no "Inquire now" message gets lost
 - Purchase approvals: verify documents and record lender decisions
 - Trade-in appraisals, with a second reviewer required for large offers
 - Staff invitations, roles and suspensions
@@ -54,9 +55,12 @@ If you'd rather use a different user or password, set `DATABASE_URL` in `server/
 ```bash
 cd server
 npm install
-npm run db:reset                   # creates the tables and loads demo data
+npm run db:reset                   # creates an empty database (deletes anything already in it)
+npm run admin:create -- you@example.com "Your Name"
 npm run dev                        # leave this running
 ```
+
+`admin:create` prints a link. Open it to set your admin password.
 
 `server/.env` is optional. To use it, copy `.env.example` to `.env` (on Windows: `Copy-Item .env.example .env`) and edit it.
 
@@ -70,9 +74,17 @@ npm run dev                        # leave this running
 
 Open **http://localhost:5173** in your browser.
 
-## Demo accounts
+## Adding your cars
 
-Every account uses the password **`F2A-demo-2026!`**.
+1. Sign in with your admin account. For the 6-digit code, run `npm run mfa:code -- you@example.com` in terminal 3, or scan the QR code with an authenticator app when you set up the account.
+2. Go to **Inventory → Add vehicle** and fill in the details. Prices are in pesos (₱) and mileage in km. A 17-character VIN or a chassis number (like `NZE141-1234567`) both work.
+3. Click **Create draft**, then **Send to inspection** and **Mark inspection passed**.
+4. Upload at least 3 photos. The first one becomes the cover.
+5. Click **Publish listing**. The car now appears on the public site.
+
+## Demo data (optional)
+
+To try the site with sample cars and accounts, run `npm run db:demo` in the `server` folder. **This replaces everything in the database**, so don't use it once you've added real cars. Every demo account uses the password **`F2A-demo-2026!`**.
 
 | Account | Role | What to try |
 |---|---|---|
@@ -84,7 +96,7 @@ Every account uses the password **`F2A-demo-2026!`**.
 | `casey@f2acars.com` | Inventory manager | Listings and publishing |
 | `drew@f2acars.com` | Inventory manager | Suspended, so sign-in fails |
 
-**Staff sign-in asks for a 6-digit code.** You don't need an authenticator app for the demo accounts. In terminal 3, run:
+**Staff sign-in asks for a 6-digit code.** You don't need an authenticator app. In terminal 3, run:
 
 ```bash
 cd server
@@ -134,13 +146,27 @@ Each staff action writes its audit entry in the same database transaction as the
 
 ## Tests
 
+Tests use their own database, `f2a_test`, which is wiped and filled with demo data on every run, so your real cars are never touched. Create it once (Windows: run it through `psql.exe` like in step 1):
+
+```sql
+CREATE DATABASE f2a_test OWNER f2a;
+```
+
+Then:
+
 ```bash
 cd server
-npm run db:reset
 npm test
 ```
 
-There are 17 tests, and they run against a real PostgreSQL database. They check that sign-in errors don't reveal which emails exist, that staff need a code, that customers are blocked from every staff API, that each role is limited to its own tools, that only published cars are public, that the audit log can't be edited, that approval rules can't be skipped, and more.
+There are 28 tests, and they run against that real PostgreSQL database. They cover a full purchase from application to handover, agreement signing, trade-ins (including chassis numbers and one-time use of credit), staff invitations with code setup, password reset, inquiries, live-listing protection, rate limits that can't be dodged with a fake IP, the audit log being uneditable, approval rules that can't be skipped, and that customers are blocked from every staff API.
+
+## Before you put it online
+
+- Set `NODE_ENV=production`. This turns on secure cookies and blocks the dev reset commands.
+- Keep `EXPOSE_DEV_TOKENS` off. When it's on, anyone who knows an email address can reset that account's password.
+- Set `TRUST_PROXY=1` if the API runs behind a host or proxy (Render, Railway, Nginx), and `CLIENT_ORIGIN` to the website's real address.
+- Serve everything over HTTPS, back up the database, and keep the upload folder on storage that survives restarts.
 
 ## Not included in this demo
 

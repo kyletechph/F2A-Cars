@@ -5,13 +5,20 @@ import { badRequest, conflict, notFound, param, parse, unprocessable } from '../
 import { requirePermission } from '../../middleware/auth.js';
 import { recordAudit } from '../../services/audit.js';
 import { saveFile, sniff, upload } from '../../services/storage.js';
-import { isWellFormedVin, normalizeVin } from '../../services/vin.js';
+import { normalizeVin } from '../../services/vin.js';
 import { publicationChecklist, staffVehicle } from '../../services/vehicles.js';
 import { toCsv } from './common.js';
 
 export const inventoryRouter = Router();
 
 const label = (v: any) => `${v.year} ${v.make} ${v.model}`;
+
+/** A live listing must keep everything that made it publishable (price, description, 3+ photos…). */
+function assertStillPublishable(v: any) {
+  if (v.status !== 'live') return;
+  const check = publicationChecklist(v);
+  if (!check.ready) throw unprocessable('A published listing needs everything on the checklist. Unpublish it first to make this change.', check.items.filter((i) => !i.ok));
+}
 const auditFields = (v: any) => ({
   status: v.status,
   priceCents: v.price_cents,
@@ -79,7 +86,8 @@ inventoryRouter.get('/export.csv', requirePermission('inventory.view'), async (r
 });
 
 const vehicleInput = z.object({
-  vin: z.string().transform(normalizeVin).refine(isWellFormedVin, 'A VIN has 17 letters and numbers, and never uses I, O or Q.'),
+  // A 17-character VIN or a chassis number (e.g. NZE141-1234567).
+  vin: z.string().transform(normalizeVin).refine((v) => /^[A-Z0-9-]{5,20}$/.test(v), 'Enter the VIN or chassis number (letters, numbers and dashes).'),
   make: z.string().trim().min(1).max(60),
   model: z.string().trim().min(1).max(60),
   year: z.number().int().min(1980).max(new Date().getFullYear() + 1),
@@ -142,9 +150,11 @@ inventoryRouter.patch('/:stockId', requirePermission('inventory.edit'), async (r
       const dup = await one('SELECT stock_id FROM vehicles WHERE vin = $1 AND id <> $2', [changes.vin, v.id], db);
       if (dup) throw conflict(`This VIN is already in inventory as ${dup.stock_id}.`);
     }
+    if (v.status === 'reserved') throw conflict('This car is reserved for a buyer. Its details are locked until the sale completes or is cancelled.');
     const sets = keys.map((k, i) => `${COLUMNS[k]} = $${i + 1}`);
     const vals = keys.map((k) => (k === 'features' ? JSON.stringify((changes as any)[k]) : (changes as any)[k]));
     const after = await one(`UPDATE vehicles SET ${sets.join(', ')}, version = version + 1, updated_at = now() WHERE id = $${vals.length + 1} RETURNING *`, [...vals, v.id], db);
+    assertStillPublishable(after);
     await recordAudit(req, { action: 'Vehicle updated', resourceType: 'vehicle', resourceId: v.stock_id, resourceLabel: label(v), before: auditFields(v), after: { ...auditFields(after), fields: keys } }, db);
     return after;
   });
@@ -162,6 +172,7 @@ inventoryRouter.post('/:stockId/photos', requirePermission('inventory.edit'), up
   const updated = await transaction(async (db) => {
     const v = await one('SELECT * FROM vehicles WHERE stock_id = $1 FOR UPDATE', [param(req, 'stockId')], db);
     if (!v) throw notFound();
+    if (['sold', 'archived', 'reserved'].includes(v.status)) throw conflict('Photos can’t be changed on reserved, sold or archived vehicles.');
     const photos = [...(v.photos ?? []), ...keys].slice(0, 24);
     const after = await one(`UPDATE vehicles SET photos = $1, version = version + 1, updated_at = now() WHERE id = $2 RETURNING *`, [JSON.stringify(photos), v.id], db);
     await recordAudit(req, { action: 'Vehicle photos uploaded', resourceType: 'vehicle', resourceId: v.stock_id, resourceLabel: label(v), before: { photos: v.photos.length }, after: { photos: photos.length } }, db);
@@ -176,9 +187,11 @@ inventoryRouter.put('/:stockId/photos/order', requirePermission('inventory.edit'
     const v = await one('SELECT * FROM vehicles WHERE stock_id = $1 FOR UPDATE', [param(req, 'stockId')], db);
     if (!v) throw notFound();
     if (v.version !== body.version) throw conflict('A teammate updated this vehicle after you opened it.', { latest: staffVehicle(v) });
+    if (['sold', 'archived', 'reserved'].includes(v.status)) throw conflict('Photos can’t be changed on reserved, sold or archived vehicles.');
     const current = new Set<string>(v.photos);
     if (!body.photos.every((p) => current.has(p))) throw badRequest('Photos can only be reordered or removed here.');
     const after = await one(`UPDATE vehicles SET photos = $1, version = version + 1, updated_at = now() WHERE id = $2 RETURNING *`, [JSON.stringify(body.photos), v.id], db);
+    assertStillPublishable(after);
     await recordAudit(req, { action: 'Vehicle gallery reordered', resourceType: 'vehicle', resourceId: v.stock_id, resourceLabel: label(v), before: { photos: v.photos.length, cover: v.photos[0] ?? null }, after: { photos: body.photos.length, cover: body.photos[0] ?? null } }, db);
     return after;
   });

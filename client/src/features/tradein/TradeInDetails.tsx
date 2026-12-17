@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Icon } from '../../components/icons';
 import { BackLink, Button, ButtonLink, ErrorState, Loading, Modal, StatusBadge, TextArea, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
-import { date, dateTime, miles, money } from '../../lib/format';
+import { date, dateTime, km, money } from '../../lib/format';
 import type { Application } from '../../lib/types';
 
 export function TradeInDetails() {
@@ -53,7 +53,7 @@ export function TradeInDetails() {
               <strong>{car}</strong>
               <span className="small silver">Your F2A Quality Cars offer</span>
               <span className="display">{money(t.offerCents)}</span>
-              <span className="small silver">Based on {miles(v.mileage)}, {t.details.condition?.overall} condition and a clean title.</span>
+              <span className="small silver">Based on {km(v.mileage)}, {t.details.condition?.overall} condition and a clean title.</span>
               <span className="xs muted">Subject to in-person condition and title verification. No obligation · No listing hassle</span>
             </div>
             <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -93,7 +93,7 @@ export function TradeInDetails() {
             <div className="stack-sm">
               <div className="row-between"><span className="eyebrow mono">{t.reference}</span><StatusBadge status={t.stage} label={t.stageLabel} /></div>
               <h1 className="h1">{car || 'Your trade-in'}</h1>
-              <p className="small silver">{miles(v.mileage)} · Submitted {dateTime(t.submittedAt).toLowerCase()}</p>
+              <p className="small silver">{km(v.mileage)} · Submitted {dateTime(t.submittedAt).toLowerCase()}</p>
             </div>
             {t.status === 'in_review' && <div className="alert"><Icon.History size={18} /> <span>An appraiser is reviewing your car. You’ll get an offer here, usually within one business day.</span></div>}
             {t.status === 'info_requested' && (

@@ -4,6 +4,7 @@ import StaffLayout from '../../layouts/StaffLayout';
 import { ApplicationReview } from './ApplicationReview';
 import { Applications } from './Applications';
 import { AuditHistory } from './AuditHistory';
+import { Inquiries } from './Inquiries';
 import { InventoryManagement } from './InventoryManagement';
 import { Overview } from './Overview';
 import { Reports } from './Reports';
@@ -22,6 +23,7 @@ export default function StaffRoutes() {
         <Route path="inventory" element={<RequirePermission permission="inventory.view"><InventoryManagement /></RequirePermission>} />
         <Route path="inventory/new" element={<RequirePermission permission="inventory.edit"><VehicleEditor /></RequirePermission>} />
         <Route path="inventory/:stockId" element={<RequirePermission permission="inventory.view"><VehicleEditor /></RequirePermission>} />
+        <Route path="inquiries" element={<RequirePermission permission="inquiries.view"><Inquiries /></RequirePermission>} />
         <Route path="applications" element={<RequirePermission permission="applications.view"><Applications /></RequirePermission>} />
         <Route path="applications/:ref" element={<RequirePermission permission="applications.view"><ApplicationReview /></RequirePermission>} />
         <Route path="trade-ins" element={<RequirePermission permission="tradeins.view"><TradeIns /></RequirePermission>} />

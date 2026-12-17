@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
 import { Icon } from '../../components/icons';
 import { BackLink, Button, ButtonLink, Checkbox, ErrorState, Loading, SelectInput, TextArea, TextInput, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
-import { date } from '../../lib/format';
+import { date, km, money } from '../../lib/format';
 import type { Application } from '../../lib/types';
 import { useApplication, VehicleSummary } from './shared';
 
@@ -53,9 +53,15 @@ export function Delivery() {
     }
   }, [app.data]);
 
+  const agreement = useQuery({
+    queryKey: ['agreement', ref],
+    queryFn: () => api.get<{ terms: AgreementTerms; termsHash: string; signature: { name: string; signedAt: string } | null }>(`/me/applications/${ref}/agreement`),
+    enabled: ['approved', 'delivery_scheduled'].includes(app.data?.status ?? ''),
+  });
   const sign = useMutation({
-    mutationFn: () => api.post<{ application: Application }>(`/me/applications/${ref}/agreement/sign`, { signatureName: signName, agree: true }),
+    mutationFn: () => api.post<{ application: Application }>(`/me/applications/${ref}/agreement/sign`, { signatureName: signName, agree: true, termsHash: agreement.data!.termsHash }),
     onSuccess: (r) => qc.setQueryData(['application', ref], r.application),
+    onError: (e: ApiError) => e.status === 409 && agreement.refetch(),
   });
   const schedule = useMutation({
     mutationFn: () => api.put<{ application: Application }>(`/me/applications/${ref}/delivery`, { method, date: day, timeWindow: win, address: method === 'home' ? addr : undefined, instructions: instructions || undefined }),
@@ -70,8 +76,8 @@ export function Delivery() {
   if (app.isError) return <div className="container section"><ErrorState error={app.error} /></div>;
   const a = app.data!;
   if (!['approved', 'delivery_scheduled'].includes(a.status)) return <Navigate to={`/garage/applications/${ref}`} replace />;
-  const agreement = a.documents.find((d) => d.type === 'purchase_agreement');
-  const signed = agreement?.status === 'verified';
+  const agreementDoc = a.documents.find((d) => d.type === 'purchase_agreement');
+  const signed = agreementDoc?.status === 'verified';
   const chosen = days.find((d) => iso(d) === day);
 
   if (schedule.isSuccess)
@@ -98,11 +104,12 @@ export function Delivery() {
         {!signed ? (
           <section className="card stack">
             <h2 className="h2">1. Sign your purchase agreement</h2>
-            <p className="small silver">Review the final agreement, then sign with your full legal name.</p>
+            <p className="small silver">Read the terms below, then sign with your full legal name.</p>
+            {agreement.isLoading ? <Loading label="Loading your agreement" /> : agreement.data && <AgreementSummary terms={agreement.data.terms} />}
             <TextInput label="Full legal name" autoComplete="name" value={signName} onChange={(e) => setSignName(e.target.value)} placeholder={user ? `${user.firstName} ${user.lastName}` : ''} />
             <Checkbox checked={agree} onChange={setAgree}>I’ve read the purchase agreement and agree to its terms.</Checkbox>
             {sign.error && <div className="alert error">{(sign.error as ApiError).message}</div>}
-            <Button disabled={!agree || signName.trim().length < 3} loading={sign.isPending} onClick={() => sign.mutate()}>Sign agreement</Button>
+            <Button disabled={!agree || signName.trim().length < 3 || !agreement.data} loading={sign.isPending} onClick={() => sign.mutate()}>Sign agreement</Button>
           </section>
         ) : (
           <>
@@ -164,6 +171,38 @@ export function Delivery() {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+interface AgreementTerms {
+  reference: string;
+  vehicle: { stockId: string; vinOrChassis: string; description: string; mileageKm: number };
+  priceCents: number;
+  tradeCreditCents: number;
+  balanceCents: number;
+  paymentMethod: 'finance' | 'cash';
+  financing: { downPaymentCents: number; amountFinancedCents: number; termMonths: number; aprPercent: number; monthlyCents: number } | null;
+  lenderReference: string | null;
+  returnWindowDays: number;
+}
+
+function AgreementSummary({ terms }: { terms: AgreementTerms }) {
+  return (
+    <div className="surface stack-sm">
+      <strong>Purchase agreement · {terms.reference}</strong>
+      <dl className="kv small">
+        <dt>Vehicle</dt><dd>{terms.vehicle.description}</dd>
+        <dt>VIN / chassis</dt><dd className="mono">{terms.vehicle.vinOrChassis}</dd>
+        <dt>Mileage</dt><dd>{km(terms.vehicle.mileageKm)}</dd>
+        <dt>Price</dt><dd>{money(terms.priceCents)}</dd>
+        {terms.tradeCreditCents > 0 && (<><dt>Trade-in credit</dt><dd>−{money(terms.tradeCreditCents)}</dd></>)}
+        <dt>Balance</dt><dd><strong>{money(terms.balanceCents)}</strong></dd>
+        <dt>Payment</dt><dd>{terms.paymentMethod === 'finance' ? `Financing${terms.lenderReference ? ` · lender ref. ${terms.lenderReference}` : ''}` : 'Paid in full'}</dd>
+        {terms.financing && (<><dt>Down payment</dt><dd>{money(terms.financing.downPaymentCents)}</dd><dt>Monthly</dt><dd>{money(terms.financing.monthlyCents)} × {terms.financing.termMonths} months (final terms per your lender)</dd></>)}
+        <dt>Returns</dt><dd>{terms.returnWindowDays}-day return window from handover</dd>
+      </dl>
+      <span className="xs muted">Your name, the time and these exact terms are recorded when you sign.</span>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 export type Role = 'customer' | 'inventory_manager' | 'appraisal_reviewer' | 'administrator';
 export type Permission =
-  | 'workspace.access' | 'inventory.view' | 'inventory.edit' | 'inventory.publish' | 'tradeins.view' | 'tradeins.decide'
+  | 'workspace.access' | 'inventory.view' | 'inquiries.view' | 'inventory.edit' | 'inventory.publish' | 'tradeins.view' | 'tradeins.decide'
   | 'applications.view' | 'applications.review' | 'documents.view' | 'staff.manage' | 'audit.read' | 'settings.manage' | 'reports.view';
 
 export interface User {
