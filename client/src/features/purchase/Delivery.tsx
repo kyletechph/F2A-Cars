@@ -184,7 +184,6 @@ interface AgreementTerms {
   paymentMethod: 'finance' | 'cash';
   financing: { downPaymentCents: number; amountFinancedCents: number; termMonths: number; aprPercent: number; monthlyCents: number } | null;
   lenderReference: string | null;
-  returnWindowDays: number;
 }
 
 function AgreementSummary({ terms }: { terms: AgreementTerms }) {
@@ -200,7 +199,6 @@ function AgreementSummary({ terms }: { terms: AgreementTerms }) {
         <dt>Balance</dt><dd><strong>{money(terms.balanceCents)}</strong></dd>
         <dt>Payment</dt><dd>{terms.paymentMethod === 'finance' ? `Financing${terms.lenderReference ? ` · lender ref. ${terms.lenderReference}` : ''}` : 'Paid in full'}</dd>
         {terms.financing && (<><dt>Down payment</dt><dd>{money(terms.financing.downPaymentCents)}</dd><dt>Monthly</dt><dd>{money(terms.financing.monthlyCents)} × {terms.financing.termMonths} months (final terms per your lender)</dd></>)}
-        <dt>Returns</dt><dd>{terms.returnWindowDays}-day return window from handover</dd>
       </dl>
       <span className="xs muted">Your name, the time and these exact terms are recorded when you sign.</span>
     </div>

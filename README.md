@@ -14,6 +14,9 @@ server/   Node.js + Express 5 + PostgreSQL · zod · bcrypt · TOTP (otplib)
 ## Features
 
 **For customers**
+- English / Tagalog switch on the browsing pages
+- Messenger and call buttons on every car, "Price negotiable", and a full-screen photo viewer
+- About and Location pages with the showroom address, hours and a Google Map (editable in Settings)
 - Browse, search, filter and sort cars, with photo galleries and side-by-side comparison of up to 3 cars
 - Save favourite cars and send inquiries
 - My Garage: track purchases, trade-ins and notifications in one place

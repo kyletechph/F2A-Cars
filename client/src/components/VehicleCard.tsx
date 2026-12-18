@@ -7,6 +7,7 @@ import { km, money } from '../lib/format';
 import type { Vehicle } from '../lib/types';
 import { Icon } from './icons';
 import { useToast } from './ui';
+import { useLang } from '../lib/i18n';
 
 /** Saved cars for the signed-in customer, shared across cards. */
 export function useSaved() {
@@ -38,6 +39,7 @@ export function useSaved() {
 }
 
 export function VehicleCard({ v, saved }: { v: Vehicle; saved?: ReturnType<typeof useSaved> }) {
+  const { t } = useLang();
   const compare = useCompare();
   const toast = useToast();
   const isSaved = saved?.isSaved(v.stockId) ?? false;
@@ -48,7 +50,7 @@ export function VehicleCard({ v, saved }: { v: Vehicle; saved?: ReturnType<typeo
           <img src={v.photos[0] ?? '/f2a-logo.png'} alt="" loading="lazy" style={v.photos[0] ? undefined : { objectFit: 'contain', padding: '15%' }} />
         </Link>
         {saved && (
-          <button className="save" aria-pressed={isSaved} aria-label={isSaved ? `Remove ${v.title} from saved` : `Save ${v.title}`} onClick={() => saved.toggle(v.stockId)}>
+          <button className="save" aria-pressed={isSaved} aria-label={isSaved ? t('card.unsave', { car: v.title }) : t('card.save', { car: v.title })} onClick={() => saved.toggle(v.stockId)}>
             <Icon.Heart size={18} filled={isSaved} />
           </button>
         )}
@@ -56,22 +58,22 @@ export function VehicleCard({ v, saved }: { v: Vehicle; saved?: ReturnType<typeo
           <input
             type="checkbox"
             checked={compare.has(v.stockId)}
-            onChange={() => !compare.toggle(v.stockId) && toast('You can compare up to 3 cars.', 'error')}
+            onChange={() => !compare.toggle(v.stockId) && toast(t('card.compareFull'), 'error')}
             style={{ accentColor: 'var(--red)' }}
           />
-          Compare
+          {t('card.compare')}
         </label>
       </div>
       <div className="body">
-        {v.certified && <span className="badge" style={{ alignSelf: 'flex-start' }}>F2A Certified</span>}
         <h3 className="h3" style={{ fontSize: 20 }}>
           <Link to={`/cars/${v.stockId}`}>{v.title}</Link>
         </h3>
         <p className="small silver">{[v.trim, km(v.mileage)].filter(Boolean).join(' · ')}</p>
         <div className="row-between" style={{ marginTop: 'auto', paddingTop: 8 }}>
           <span className="price">{money(v.priceCents)}</span>
-          <Link to={`/cars/${v.stockId}`} className="arrow-link small">View car <Icon.ArrowUpRight size={14} /></Link>
+          <Link to={`/cars/${v.stockId}`} className="arrow-link small">{t('card.view')} <Icon.ArrowUpRight size={14} /></Link>
         </div>
+        <Link to={`/cars/${v.stockId}/inquire`} className="ask"><Icon.Help size={14} /> {t('card.ask')}</Link>
       </div>
     </article>
   );

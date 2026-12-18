@@ -5,10 +5,14 @@ import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/icons';
 import { ButtonLink, Logo } from '../components/ui';
 import { api } from '../lib/api';
+import { telHref, useBusiness } from '../lib/business';
 import { useCompare } from '../lib/compare';
+import { LangSwitch, useLang } from '../lib/i18n';
 
 export function PortalLayout() {
   const { user } = useAuth();
+  const { t } = useLang();
+  const biz = useBusiness();
   const [menuOpen, setMenuOpen] = useState(false);
   const loc = useLocation();
   const compare = useCompare();
@@ -33,13 +37,15 @@ export function PortalLayout() {
         <div className="container inner">
           <Link to="/" aria-label="F2A Quality Cars home"><Logo /></Link>
           <nav className="site-nav" aria-label="Main">
-            <NavLink to="/inventory">Inventory</NavLink>
-            <NavLink to="/trade-in">Trade-ins</NavLink>
-            <NavLink to="/how-it-works">How it works</NavLink>
+            <NavLink to="/inventory">{t('nav.inventory')}</NavLink>
+            <NavLink to="/trade-in">{t('nav.tradeIns')}</NavLink>
+            <NavLink to="/about">{t('nav.about')}</NavLink>
+            <NavLink to="/location">{t('nav.location')}</NavLink>
           </nav>
           <div className="header-actions">
+            <span className="hide-mobile"><LangSwitch /></span>
             <Link to="/saved" className="row small hide-mobile" style={{ color: 'var(--silver)' }}>
-              <Icon.Heart size={16} /> Saved cars
+              <Icon.Heart size={16} /> {t('nav.saved')}
             </Link>
             {isCustomer && (
               <Link to="/notifications" className="icon-btn" aria-label={`Notifications${notifications.data?.unread ? `, ${notifications.data.unread} unread` : ''}`}>
@@ -48,13 +54,13 @@ export function PortalLayout() {
               </Link>
             )}
             {user?.isStaff ? (
-              <ButtonLink to="/staff" size="sm">Staff workspace</ButtonLink>
+              <ButtonLink to="/staff" size="sm">{t('nav.staff')}</ButtonLink>
             ) : user ? (
-              <ButtonLink to="/garage" size="sm" className="hide-mobile">My Garage</ButtonLink>
+              <ButtonLink to="/garage" size="sm" className="hide-mobile">{t('nav.garage')}</ButtonLink>
             ) : (
-              <ButtonLink to="/sign-in" size="sm" variant="secondary">Sign in</ButtonLink>
+              <ButtonLink to="/sign-in" size="sm" variant="secondary">{t('nav.signIn')}</ButtonLink>
             )}
-            <button className="icon-btn hide-desktop" aria-expanded={menuOpen} aria-label="Menu" onClick={() => setMenuOpen((o) => !o)}>
+            <button className="icon-btn hide-desktop" aria-expanded={menuOpen} aria-label={t('nav.menu')} onClick={() => setMenuOpen((o) => !o)}>
               {menuOpen ? <Icon.X /> : <Icon.Menu />}
             </button>
           </div>
@@ -62,14 +68,17 @@ export function PortalLayout() {
       </header>
 
       {menuOpen && (
-        <nav className="mobile-menu hide-desktop" aria-label="Menu">
-          <Link to="/inventory">Inventory</Link>
-          <Link to="/trade-in">Trade in your car</Link>
-          <Link to="/how-it-works">How it works</Link>
-          <Link to="/compare">Compare</Link>
-          <Link to="/help">Help & support</Link>
-          {isCustomer && <Link to="/account">Account settings</Link>}
-          {!user && <Link to="/create-account">Create account</Link>}
+        <nav className="mobile-menu hide-desktop" aria-label={t('nav.menu')}>
+          <div style={{ paddingBottom: 12 }}><LangSwitch /></div>
+          <Link to="/inventory">{t('nav.inventory')}</Link>
+          <Link to="/trade-in">{t('nav.tradeInYourCar')}</Link>
+          <Link to="/about">{t('nav.about')}</Link>
+          <Link to="/location">{t('nav.location')}</Link>
+          <Link to="/how-it-works">{t('nav.howItWorks')}</Link>
+          <Link to="/compare">{t('nav.compare')}</Link>
+          <Link to="/help">{t('nav.help')}</Link>
+          {isCustomer && <Link to="/account">{t('nav.account')}</Link>}
+          {!user && <Link to="/create-account">{t('nav.createAccount')}</Link>}
         </nav>
       )}
 
@@ -78,30 +87,52 @@ export function PortalLayout() {
       </main>
 
       {compare.ids.length > 0 && !loc.pathname.startsWith('/compare') && (
-        <div className="compare-tray" role="region" aria-label="Compare">
-          <span>{compare.ids.length} of 3 selected</span>
+        <div className="compare-tray" role="region" aria-label={t('nav.compare')}>
+          <span>{compare.ids.length} / 3</span>
           <button className="link small" style={{ color: 'var(--carbon)' }} onClick={compare.clear}>Clear</button>
-          <ButtonLink to="/compare" size="sm">Compare</ButtonLink>
+          <ButtonLink to="/compare" size="sm">{t('nav.compare')}</ButtonLink>
         </div>
       )}
 
       <footer className="site-footer">
-        <div className="container inner">
-          <span><strong style={{ color: 'var(--chrome)' }}>F2A Quality Cars</strong> · Every next chapter starts here.</span>
-          <nav aria-label="Footer">
-            <Link to="/help">Help center</Link>
-            <Link to="/help#privacy">Privacy</Link>
-            <Link to="/help#terms">Terms</Link>
-            <span>© {new Date().getFullYear()} F2A Quality Cars</span>
-          </nav>
+        <div className="container footer-grid">
+          <div className="stack-sm">
+            <Logo />
+            <p className="small silver">{t('footer.tagline')}</p>
+            {biz.facebookUrl && (
+              <a className="row small" href={biz.facebookUrl} target="_blank" rel="noreferrer" style={{ gap: 8 }}>
+                <Icon.Facebook size={18} /> {t('footer.follow')}
+              </a>
+            )}
+          </div>
+          <div className="stack-sm">
+            <strong className="small" style={{ color: 'var(--chrome)' }}>{t('footer.visit')}</strong>
+            <span className="small">{biz.address}</span>
+            <span className="small">{biz.hours} · {t('loc.parking')}</span>
+            <Link to="/location" className="link small">{t('home.getDirections')}</Link>
+          </div>
+          <div className="stack-sm">
+            <strong className="small" style={{ color: 'var(--chrome)' }}>{t('footer.contact')}</strong>
+            <a className="small" href={telHref(biz.supportPhone)}>{biz.supportPhone}</a>
+            <a className="small" href={`mailto:${biz.supportEmail}`} style={{ wordBreak: 'break-all' }}>{biz.supportEmail}</a>
+            {biz.messengerUrl && <a className="small" href={biz.messengerUrl} target="_blank" rel="noreferrer">Messenger</a>}
+          </div>
+          <div className="stack-sm">
+            <Link to="/about" className="small">{t('nav.about')}</Link>
+            <Link to="/how-it-works" className="small">{t('nav.howItWorks')}</Link>
+            <Link to="/help" className="small">{t('footer.help')}</Link>
+            <Link to="/help#privacy" className="small">{t('footer.privacy')}</Link>
+            <Link to="/help#terms" className="small">{t('footer.terms')}</Link>
+          </div>
         </div>
+        <div className="container xs muted" style={{ paddingTop: 16 }}>© {new Date().getFullYear()} {biz.businessName}</div>
       </footer>
 
       <nav className="tabbar" aria-label="Quick">
-        <NavLink to="/" end><Icon.Compass /> Explore</NavLink>
-        <NavLink to="/saved"><Icon.Heart /> Saved</NavLink>
-        <NavLink to="/trade-in"><Icon.Swap /> Trade-in</NavLink>
-        <NavLink to="/garage"><Icon.Garage /> Garage</NavLink>
+        <NavLink to="/" end><Icon.Compass /> {t('tab.explore')}</NavLink>
+        <NavLink to="/saved"><Icon.Heart /> {t('tab.saved')}</NavLink>
+        <NavLink to="/trade-in"><Icon.Swap /> {t('tab.tradeIn')}</NavLink>
+        <NavLink to="/garage"><Icon.Garage /> {t('tab.garage')}</NavLink>
       </nav>
     </>
   );

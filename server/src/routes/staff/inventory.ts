@@ -94,7 +94,7 @@ const vehicleInput = z.object({
   trim: z.string().trim().max(80).nullable().optional(),
   mileage: z.number().int().min(0).max(999_999),
   exteriorColor: z.string().trim().max(60).nullable().optional(),
-  bodyType: z.enum(['SUV', 'Sedan', 'Hatchback', 'Coupe', 'Truck', 'Wagon', 'Van', 'Convertible']).nullable().optional(),
+  bodyType: z.enum(['SUV', 'Sedan', 'Hatchback', 'MPV', 'Pickup', 'Crossover', 'Van', 'Coupe', 'Wagon', 'Convertible', 'Truck']).nullable().optional(),
   fuel: z.string().trim().max(40).nullable().optional(),
   engine: z.string().trim().max(60).nullable().optional(),
   transmission: z.string().trim().max(40).nullable().optional(),

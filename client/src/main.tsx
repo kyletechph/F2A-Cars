@@ -9,6 +9,7 @@ import { AuthProvider } from './auth/AuthContext';
 import { ToastProvider } from './components/ui';
 import { ApiError } from './lib/api';
 import { CompareProvider } from './lib/compare';
+import { LangProvider } from './lib/i18n';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,11 +25,13 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <LangProvider>
         <ToastProvider>
           <CompareProvider>
             <App />
           </CompareProvider>
         </ToastProvider>
+        </LangProvider>
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,

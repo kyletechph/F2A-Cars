@@ -7,6 +7,12 @@ export const settingsSchema = z.object({
   supportPhone: z.string().min(3).max(40),
   currency: z.literal('PHP'),
   timeZone: z.string().min(1),
+  // Shown on the public site (footer, Location page, car pages).
+  address: z.string().trim().min(3).max(200),
+  directions: z.string().trim().max(300),
+  hours: z.string().trim().min(2).max(80),
+  facebookUrl: z.string().trim().url().max(200).or(z.literal('')),
+  messengerUrl: z.string().trim().url().max(200).or(z.literal('')),
   security: z.object({
     requireMfa: z.literal(true), // Staff MFA can't be switched off from the UI.
     revokeSessionsOnRoleChange: z.boolean(),
@@ -35,6 +41,11 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   supportPhone: '0927 775 5709',
   currency: 'PHP',
   timeZone: 'Asia/Manila',
+  address: 'Timog Avenue, Quezon City, Metro Manila',
+  directions: 'From EDSA, take the Quezon Avenue exit, then turn right onto Timog Avenue. Free customer parking.',
+  hours: 'Open 24/7',
+  facebookUrl: 'https://www.facebook.com/F2Acars',
+  messengerUrl: 'https://m.me/F2Acars',
   security: { requireMfa: true, revokeSessionsOnRoleChange: true, reauthForRoleEdits: true, idleTimeoutMinutes: 15, maxSessionHours: 8 },
   communications: { applicationStatus: true, tradeInOffers: true, documentRequests: true, deliveryReminders: true, replyTo: 'franz_aldover2005@yahoo.com' },
   appraisal: { defaultOfferValidityDays: 7, secondReviewThresholdCents: 150_000_000, requireSecondReview: true }, // threshold ₱1,500,000

@@ -240,7 +240,7 @@ applicationsRouter.post('/:ref/complete', requirePermission('applications.review
     await query(`UPDATE applications SET status = 'completed', version = version + 1, updated_at = now() WHERE id = $1`, [app.id], db);
     if (app.linked_trade_in) await query(`UPDATE applications SET status = 'completed', updated_at = now() WHERE id = $1 AND status = 'accepted'`, [app.linked_trade_in], db);
     await addEvent(db, app.id, 'Keys handed over', req.auth!.user.id);
-    await notify(db, app.customer_id, 'Enjoy the drive', 'Your purchase is complete. Your 7-day return window starts today.', `/garage/applications/${app.reference}`);
+    await notify(db, app.customer_id, 'Enjoy the drive', 'Your purchase is complete. Thank you for choosing F2A Quality Cars!', `/garage/applications/${app.reference}`);
     await recordAudit(req, { action: 'Handover completed', resourceType: 'application', resourceId: app.reference, before: { status: 'delivery_scheduled', vehicle: 'reserved' }, after: { status: 'completed', vehicle: 'sold' } }, db);
   });
   const app = await loadApplication({ reference: param(req, 'ref') });

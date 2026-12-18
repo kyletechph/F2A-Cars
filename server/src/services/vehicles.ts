@@ -55,7 +55,7 @@ export function publicationChecklist(v: any) {
   const items = [
     { key: 'details', label: 'Vehicle details complete', ok: Boolean(v.make && v.model && v.year && v.trim && v.mileage >= 0 && v.exterior_color && v.description) },
     { key: 'vin', label: 'VIN or chassis number added', ok: Boolean(v.vin) },
-    { key: 'inspection', label: '150-point inspection passed', ok: Boolean(v.inspection_passed) },
+    { key: 'inspection', label: 'Inspection passed', ok: Boolean(v.inspection_passed) },
     { key: 'pricing', label: 'Pricing reviewed', ok: Boolean(v.price_cents && v.price_cents > 0) },
     { key: 'photos', label: '3 gallery photos uploaded', ok: Array.isArray(v.photos) && v.photos.length >= 3 },
   ];

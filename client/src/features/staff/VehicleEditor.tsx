@@ -191,7 +191,7 @@ export function VehicleEditor() {
               <TextInput label="Exterior color" value={form.exteriorColor} onChange={set('exteriorColor')} disabled={readOnly} />
             </div>
             <div className="grid-3">
-              <SelectInput label="Body type" value={form.bodyType} onChange={set('bodyType')} disabled={readOnly} options={['SUV', 'Sedan', 'Hatchback', 'Coupe', 'Truck', 'Wagon', 'Van', 'Convertible'].map((b) => ({ value: b, label: b }))} />
+              <SelectInput label="Body type" value={form.bodyType} onChange={set('bodyType')} disabled={readOnly} options={['SUV', 'Sedan', 'Hatchback', 'MPV', 'Pickup', 'Crossover', 'Van', 'Coupe', 'Wagon', 'Convertible', 'Truck'].map((b) => ({ value: b, label: b }))} />
               <TextInput label="Fuel" value={form.fuel} onChange={set('fuel')} placeholder="Mild hybrid" disabled={readOnly} />
               <TextInput label="Engine" value={form.engine} onChange={set('engine')} placeholder="2.0L turbo I4" disabled={readOnly} />
             </div>
@@ -249,7 +249,7 @@ export function VehicleEditor() {
               {can('inventory.publish') && v!.status === 'draft' && <Button disabled={!checklist.ready || dirty} loading={busy === 'publish'} onClick={() => lifecycle('publish', 'Listing published')}>Publish listing</Button>}
               {dirty && v!.status === 'draft' && <span className="xs muted">Save your changes before publishing.</span>}
               {editable && v!.status === 'draft' && !v!.inspectionPassed && <Button variant="secondary" loading={busy === 'send-to-inspection'} onClick={() => lifecycle('send-to-inspection', 'Sent to inspection')}>Send to inspection</Button>}
-              {editable && v!.status === 'inspection' && <Button variant="secondary" loading={busy === 'pass-inspection'} onClick={() => lifecycle('pass-inspection', 'Inspection passed')}>Mark 150-point inspection passed</Button>}
+              {editable && v!.status === 'inspection' && <Button variant="secondary" loading={busy === 'pass-inspection'} onClick={() => lifecycle('pass-inspection', 'Inspection passed')}>Mark inspection passed</Button>}
               {can('inventory.publish') && v!.status === 'live' && <Button variant="secondary" loading={busy === 'unpublish'} onClick={() => lifecycle('unpublish', 'Listing unpublished')}>Unpublish</Button>}
               {can('inventory.publish') && ['draft', 'inspection', 'live'].includes(v!.status) && <Button variant="ghost" onClick={() => setArchiveOpen(true)}>{v!.status === 'live' ? 'Archive listing' : 'Archive draft'}</Button>}
               <span className="xs muted">Only published, available vehicles appear in customer inventory.</span>

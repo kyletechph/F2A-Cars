@@ -8,7 +8,7 @@ import { AcceptInvite, CreateAccount, ForgotPassword, ResetPassword } from './fe
 import { SignIn } from './features/auth/SignIn';
 import { Compare } from './features/catalog/Compare';
 import { Discover } from './features/catalog/Discover';
-import { HowItWorks, Help } from './features/catalog/InfoPages';
+import { About, HowItWorks, Help, LocationPage } from './features/catalog/InfoPages';
 import { Inquiry } from './features/catalog/Inquiry';
 import { InventorySearch } from './features/catalog/InventorySearch';
 import { VehicleDetails } from './features/catalog/VehicleDetails';
@@ -40,6 +40,8 @@ const router = createBrowserRouter([
       { path: 'compare', element: <Compare /> },
       { path: 'how-it-works', element: <HowItWorks /> },
       { path: 'help', element: <Help /> },
+      { path: 'about', element: <About /> },
+      { path: 'location', element: <LocationPage /> },
       { path: 'trade-in', element: <TradeIn /> },
       {
         element: <RequireCustomer />,

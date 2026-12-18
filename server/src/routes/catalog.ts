@@ -127,5 +127,5 @@ catalogRouter.get('/vin/:vin', async (req, res) => {
 
 catalogRouter.get('/settings/public', async (_req, res) => {
   const s = await getSettings();
-  res.json({ businessName: s.businessName, supportEmail: s.supportEmail, supportPhone: s.supportPhone, timeZone: s.timeZone });
+  res.json({ businessName: s.businessName, supportEmail: s.supportEmail, supportPhone: s.supportPhone, timeZone: s.timeZone, address: s.address, directions: s.directions, hours: s.hours, facebookUrl: s.facebookUrl, messengerUrl: s.messengerUrl });
 });

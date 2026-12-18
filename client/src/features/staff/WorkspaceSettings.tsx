@@ -7,6 +7,7 @@ import { ReauthField, WsHead } from './shared';
 
 interface Settings {
   businessName: string; supportEmail: string; supportPhone: string; currency: 'PHP'; timeZone: string;
+  address: string; directions: string; hours: string; facebookUrl: string; messengerUrl: string;
   security: { requireMfa: true; revokeSessionsOnRoleChange: boolean; reauthForRoleEdits: boolean; idleTimeoutMinutes: number; maxSessionHours: number };
   communications: { applicationStatus: boolean; tradeInOffers: boolean; documentRequests: boolean; deliveryReminders: boolean; replyTo: string };
   appraisal: { defaultOfferValidityDays: number; secondReviewThresholdCents: number; requireSecondReview: boolean };
@@ -70,6 +71,11 @@ export function WorkspaceSettings() {
             <TextInput label="Business name" value={s.businessName} onChange={(e) => setS({ ...s, businessName: e.target.value })} />
             <TextInput label="Support email" type="email" value={s.supportEmail} onChange={(e) => setS({ ...s, supportEmail: e.target.value })} />
             <TextInput label="Support phone" value={s.supportPhone} onChange={(e) => setS({ ...s, supportPhone: e.target.value })} />
+            <TextInput label="Showroom address" value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} hint="Shown in the footer and on the Location page, and used for the map." />
+            <TextInput label="Directions" value={s.directions} onChange={(e) => setS({ ...s, directions: e.target.value })} />
+            <TextInput label="Opening hours" value={s.hours} onChange={(e) => setS({ ...s, hours: e.target.value })} placeholder="Open 24/7" />
+            <TextInput label="Facebook page link" value={s.facebookUrl} onChange={(e) => setS({ ...s, facebookUrl: e.target.value })} placeholder="https://www.facebook.com/F2Acars" />
+            <TextInput label="Messenger link" value={s.messengerUrl} onChange={(e) => setS({ ...s, messengerUrl: e.target.value })} placeholder="https://m.me/F2Acars" hint="Used by the “Message us on Messenger” buttons." />
             <div className="grid-2">
               <SelectInput label="Currency" value="PHP" disabled options={[{ value: 'PHP', label: 'Philippine peso (₱)' }]} />
               <SelectInput label="Time zone" value={s.timeZone} onChange={(e) => setS({ ...s, timeZone: e.target.value })} options={[['Asia/Manila', 'Philippine Time (UTC+8)']].map(([value, label]) => ({ value, label }))} />

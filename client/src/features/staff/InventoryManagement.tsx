@@ -60,7 +60,7 @@ export function InventoryManagement() {
           </form>
           <select className="select" style={{ width: 'auto' }} aria-label="Body type" value={params.get('bodyType') ?? ''} onChange={(e) => set({ bodyType: e.target.value || null })}>
             <option value="">Body type</option>
-            {['SUV', 'Sedan', 'Hatchback', 'Coupe', 'Truck', 'Wagon'].map((b) => <option key={b}>{b}</option>)}
+            {['SUV', 'Sedan', 'Hatchback', 'MPV', 'Pickup', 'Crossover', 'Van'].map((b) => <option key={b}>{b}</option>)}
           </select>
           <select className="select" style={{ width: 'auto' }} aria-label="Sort" value={sort} onChange={(e) => set({ sort: e.target.value })}>
             <option value="added">Recently added</option>

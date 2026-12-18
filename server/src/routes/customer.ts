@@ -309,7 +309,6 @@ async function agreementTerms(app: any, db: Db) {
     paymentMethod: app.payment_method,
     financing: app.payment_method === 'finance' ? app.details.financing : null,
     lenderReference: app.details.lenderReference ?? null,
-    returnWindowDays: 7,
   };
 }
 
