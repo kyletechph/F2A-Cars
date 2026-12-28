@@ -3,10 +3,11 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
 import { BackLink, Button, Checkbox, ErrorState, Loading, SelectInput, Steps, TextInput, useToast } from '../../components/ui';
+import { Icon } from '../../components/icons';
 import { api, ApiError } from '../../lib/api';
 import { toCents } from '../../lib/format';
 import type { Address } from '../../lib/types';
-import { EMPLOYMENT, useApplication, VehicleSummary } from './shared';
+import { BUY_STEPS, costRows, EMPLOYMENT, useApplication, VehicleSummary } from './shared';
 
 export function FinanceApplication() {
   const { ref = '' } = useParams();
@@ -77,18 +78,17 @@ export function FinanceApplication() {
   }
 
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: '16px 0' }}><BackLink to={`/buy/${app.data!.vehicle?.stockId}`}>Back</BackLink></div>
-      <form className="stack-lg" onSubmit={next} noValidate>
-        <div className="stack-sm">
-          <Steps steps={['Options', 'Details', 'Review']} current={1} />
-          <h1 className="h1">A few details.<br /><span className="silver">A clearer next step.</span></h1>
-          <p className="silver">Your information is shared securely for review.</p>
-        </div>
-        <VehicleSummary app={app.data!} />
-
-        <section className="stack">
-          <h2 className="h2">Your details</h2>
+    <div className="container page">
+      <BackLink to={`/buy/${app.data!.vehicle?.stockId}`}>Back</BackLink>
+      <Steps steps={BUY_STEPS} current={1} />
+      <div className="page-title">
+        <h1 className="h1">A few details.</h1>
+        <p>Your information is shared securely for review.</p>
+      </div>
+      <form className="split" onSubmit={next} noValidate>
+        <div className="split-main">
+        <section className="card stack">
+          <h2 className="h3">Your details</h2>
           <div className="grid-2">
             <TextInput label="First name" autoComplete="given-name" value={f.firstName} onChange={set('firstName')} error={err('firstName')} />
             <TextInput label="Last name" autoComplete="family-name" value={f.lastName} onChange={set('lastName')} error={err('lastName')} />
@@ -103,23 +103,28 @@ export function FinanceApplication() {
         </section>
 
         {finance && (
-          <section className="stack">
-            <h2 className="h2">Employment & housing</h2>
+          <section className="card stack">
+            <h2 className="h3">Employment & housing</h2>
             <SelectInput label="Employment status" value={f.employmentStatus} onChange={set('employmentStatus')} options={EMPLOYMENT} />
             <div className="grid-2">
               <TextInput label="Annual income" inputMode="decimal" placeholder="₱600,000" value={f.annualIncome} onChange={set('annualIncome')} error={err('annualIncomeCents')} />
               <TextInput label="Monthly housing" inputMode="decimal" placeholder="₱15,000" value={f.monthlyHousing} onChange={set('monthlyHousing')} error={err('monthlyHousingCents')} />
             </div>
-            <div className="alert brand small">
+            <div className="row small silver" style={{ alignItems: 'flex-start' }}>
+              <Icon.Shield size={20} style={{ color: 'var(--ok)', flexShrink: 0 }} />
               <div><strong>You stay in control.</strong><br />Review the lender disclosures before authorizing a credit inquiry. Additional identity details are collected securely if needed.</div>
             </div>
           </section>
         )}
 
+        </div>
+        <div className="split-side">
+        <VehicleSummary app={app.data!} rows={costRows(app.data!)} />
         <Checkbox checked={confirm} onChange={setConfirm}>I confirm these details are accurate.</Checkbox>
-        <div className="action-bar stack-sm">
+        <div className="stack-sm">
           <Button type="submit" block disabled={!confirm} loading={save.isPending}>Review application</Button>
-          <Button type="button" variant="ghost" block onClick={async () => { await save.mutateAsync().catch(() => undefined); toast('Saved. Finish anytime from My Garage.'); navigate('/garage'); }}>Save and finish later</Button>
+          <Button type="button" variant="quiet" block onClick={async () => { await save.mutateAsync().catch(() => undefined); toast('Saved. Finish anytime from My Garage.'); navigate('/garage'); }}>Save and finish later</Button>
+        </div>
         </div>
       </form>
     </div>

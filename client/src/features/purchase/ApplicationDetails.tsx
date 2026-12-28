@@ -1,14 +1,11 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Icon } from '../../components/icons';
-import { BackLink, Button, ButtonLink, ErrorState, Loading, Modal, StatusBadge, useToast } from '../../components/ui';
+import { BackLink, Button, ButtonLink, ErrorState, Loading, Modal, StatusBadge, Steps, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
-import { date, dateTime, money } from '../../lib/format';
-import { useApplication, VehicleSummary } from './shared';
-
-const MILESTONES = ['Submitted', 'Documents', 'Review', 'Approved', 'Delivery'];
-const milestoneIndex = (stage: string) => ({ documents_needed: 1, in_review: 2, approved: 3, delivery_scheduled: 4, completed: 5 })[stage] ?? 0;
+import { date, dateTime } from '../../lib/format';
+import { Details, type Row } from '../../components/CarSummary';
+import { costRows, MILESTONES, milestoneIndex, useApplication, VehicleSummary } from './shared';
 
 export function ApplicationDetails() {
   const { ref = '' } = useParams();
@@ -31,78 +28,70 @@ export function ApplicationDetails() {
   const a = app.data!;
   const step = milestoneIndex(a.stage);
   const needsDocs = a.documents.filter((d) => d.status === 'requested' || d.status === 'rejected');
-  const fin = a.details.financing;
 
+  const lender = a.lenderDecision === 'approved' ? 'Approved' : a.lenderDecision === 'declined' ? 'Declined' : 'Review pending';
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: '16px 0' }}><BackLink to="/garage">My Garage</BackLink></div>
-      <div className="stack-lg">
-        <div className="stack-sm">
-          <div className="row-between"><span className="eyebrow mono">{a.reference}</span><StatusBadge status={a.stage} label={a.stageLabel} /></div>
-          <h1 className="h1">Application details.</h1>
-          {a.submittedAt && <p className="silver small">Submitted {dateTime(a.submittedAt)}</p>}
+    <div className="container page">
+      <BackLink to="/garage">My Garage</BackLink>
+      <div className="row-between wrap">
+        <div className="page-title">
+          <h1 className="h1">Application {a.reference}</h1>
+          {a.submittedAt && <p>Submitted {dateTime(a.submittedAt)}</p>}
         </div>
+        <StatusBadge status={a.stage} label={a.stageLabel} />
+      </div>
 
-        {a.status !== 'cancelled' && (
-          <ol className="steps" aria-label="Progress">
-            {MILESTONES.map((m, i) => (
-              <li key={m} className={i === step ? 'current' : i < step ? 'done' : ''}><span className="num">{i < step ? <Icon.Check size={12} /> : i + 1}</span>{m}</li>
-            ))}
-          </ol>
-        )}
+      {a.status !== 'cancelled' && <Steps steps={MILESTONES} current={step} />}
 
-        {a.status === 'cancelled' && a.customerMessage && <div className="alert">{a.customerMessage}</div>}
-        {needsDocs.length > 0 && a.status === 'in_review' && (
-          <div className="alert warn">
-            <div className="grow"><strong>{needsDocs.length} document{needsDocs.length > 1 ? 's' : ''} need{needsDocs.length === 1 ? 's' : ''} attention.</strong><br /><span className="small">{needsDocs.map((d) => d.label).join(', ')}</span></div>
-            <ButtonLink to={`/garage/applications/${ref}/documents`} size="sm">Upload</ButtonLink>
-          </div>
-        )}
-        {a.status === 'approved' && (
-          <div className="alert ok">
-            <div className="grow"><strong>Approved.</strong> Sign your agreement and pick a delivery day.</div>
-            <ButtonLink to={`/garage/applications/${ref}/delivery`} size="sm">Continue</ButtonLink>
-          </div>
-        )}
-        {a.lenderDecision === 'declined' && <div className="alert error">The lender couldn’t approve this request. Your team will contact you about options, including paying in full.</div>}
+      {a.status === 'cancelled' && a.customerMessage && <div className="alert">{a.customerMessage}</div>}
+      {needsDocs.length > 0 && a.status === 'in_review' && (
+        <div className="alert warn wrap">
+          <div className="grow"><strong>{needsDocs.length} document{needsDocs.length > 1 ? 's' : ''} need{needsDocs.length === 1 ? 's' : ''} attention.</strong><br /><span className="small silver">{needsDocs.map((d) => d.label).join(', ')}</span></div>
+          <ButtonLink to={`/garage/applications/${ref}/documents`}>Upload</ButtonLink>
+        </div>
+      )}
+      {a.status === 'approved' && (
+        <div className="alert ok wrap">
+          <div className="grow"><strong>Approved.</strong><br /><span className="small silver">Sign your agreement and pick a delivery day.</span></div>
+          <ButtonLink to={`/garage/applications/${ref}/delivery`}>Continue</ButtonLink>
+        </div>
+      )}
+      {a.lenderDecision === 'declined' && <div className="alert error">The lender couldn’t approve this request. Your team will contact you about options, including paying in full.</div>}
 
-        <VehicleSummary app={a} />
-
-        {a.delivery && (
-          <section className="card stack-sm">
-            <h2 className="h3">{a.delivery.method === 'home' ? 'Home delivery' : 'Pickup'}</h2>
-            <p>{date(a.delivery.scheduledFor, { weekday: 'long', month: 'long', day: 'numeric' })} · {a.delivery.timeWindow}</p>
-            {a.delivery.address && <p className="small silver">{a.delivery.address.line1}, {a.delivery.address.city} {a.delivery.address.zip}</p>}
-            {a.status === 'delivery_scheduled' && <ButtonLink to={`/garage/applications/${ref}/delivery`} variant="secondary" size="sm">Reschedule</ButtonLink>}
+      <div className="split">
+        <div className="split-main">
+          {a.delivery && (
+            <section className="card stack-sm">
+              <h2 className="h3">{a.delivery.method === 'home' ? 'Home delivery' : 'Pickup'}</h2>
+              <p>{date(a.delivery.scheduledFor, { weekday: 'long', month: 'long', day: 'numeric' })} · {a.delivery.timeWindow}</p>
+              {a.delivery.address && <p className="small silver">{a.delivery.address.line1}, {a.delivery.address.city} {a.delivery.address.zip}</p>}
+              {a.status === 'delivery_scheduled' && <div><ButtonLink to={`/garage/applications/${ref}/delivery`} variant="secondary">Reschedule</ButtonLink></div>}
+            </section>
+          )}
+          <section className="card stack">
+            <h2 className="h3">Documents</h2>
+            <ul className="rows">
+              {a.documents.map((d) => <li key={d.id}><strong>{d.label}</strong><StatusBadge status={d.status} /></li>)}
+            </ul>
+            <div><ButtonLink to={`/garage/applications/${ref}/documents`} variant="quiet">Open document center</ButtonLink></div>
           </section>
-        )}
-
-        <section className="card stack">
-          <h2 className="h3">{a.paymentMethod === 'finance' ? 'Financing request' : 'Payment'}</h2>
-          <dl className="kv">
-            <dt>Vehicle price</dt><dd>{money(a.details.priceCents)}</dd>
-            {a.paymentMethod === 'finance' && fin && (<><dt>Down payment</dt><dd>{money(fin.downPaymentCents)}</dd><dt>Amount financed</dt><dd>{money(fin.amountFinancedCents)}</dd><dt>Est. monthly</dt><dd>{money(fin.monthlyCents)} · {fin.termMonths} mo</dd><dt>Lender</dt><dd>{a.lenderDecision === 'approved' ? 'Approved' : a.lenderDecision === 'declined' ? 'Declined' : 'Review pending'}</dd></>)}
-            {a.paymentMethod === 'cash' && (<><dt>Method</dt><dd>Pay in full</dd></>)}
-          </dl>
-        </section>
-
-        <section className="card stack">
-          <div className="row-between"><h2 className="h3">Documents</h2><ButtonLink to={`/garage/applications/${ref}/documents`} variant="ghost" size="sm">Open document center</ButtonLink></div>
-          {a.documents.map((d) => (
-            <div key={d.id} className="row-between small"><span>{d.label}</span><StatusBadge status={d.status} /></div>
-          ))}
-        </section>
-
-        <section className="card stack">
-          <h2 className="h3">History</h2>
-          <ul className="timeline">
-            {a.history.map((h, i) => <li key={i}><span><strong>{h.label}</strong><br /><span className="xs muted">{dateTime(h.at)}</span></span></li>)}
-          </ul>
-        </section>
-
-        {['draft', 'in_review', 'approved'].includes(a.status) && (
-          <Button variant="ghost" onClick={() => setCancelOpen(true)}>Cancel this application</Button>
-        )}
+          <section className="card stack">
+            <h2 className="h3">History</h2>
+            <ul className="timeline">
+              {a.history.map((h, i) => <li key={i}><span><strong>{h.label}</strong><br /><span className="small silver">{dateTime(h.at)}</span></span></li>)}
+            </ul>
+          </section>
+          {['draft', 'in_review', 'approved'].includes(a.status) && (
+            <div className="last"><Button variant="quiet" onClick={() => setCancelOpen(true)}>Cancel this application</Button></div>
+          )}
+        </div>
+        <div className="split-side">
+          <VehicleSummary app={a} />
+          <section className="card stack">
+            <h2 className="h3">{a.paymentMethod === 'finance' ? 'Financing request' : 'Payment'}</h2>
+            <Details rows={[...costRows(a), ...(a.paymentMethod === 'finance' ? ([['Lender', lender]] as Row[]) : [])]} />
+          </section>
+        </div>
       </div>
 
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this application?">

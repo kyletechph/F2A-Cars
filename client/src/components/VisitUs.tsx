@@ -2,14 +2,26 @@ import { mapEmbedUrl, mapLinkUrl, telHref, useBusiness } from '../lib/business';
 import { useLang } from '../lib/i18n';
 import { Icon } from './icons';
 
-/** Address, hours, contact buttons and a Google map. Used on the home page and the Location page. */
-export function VisitUs({ heading }: { heading?: string }) {
+/** Messenger (when set up) and call buttons, side by side. */
+export function ContactButtons() {
+  const biz = useBusiness();
+  const { t } = useLang();
+  return (
+    <div className="contact-buttons">
+      {biz.messengerUrl && <a className="btn btn-quiet" href={biz.messengerUrl} target="_blank" rel="noreferrer"><Icon.Messenger size={18} /> {t('home.messenger')}</a>}
+      <a className="btn btn-quiet" href={telHref(biz.supportPhone)}><Icon.Phone size={18} /> {t('home.callUs')}</a>
+    </div>
+  );
+}
+
+/** Address, hours, contact buttons and a Google map. `primary` is for pages where finding the showroom is the main task. */
+export function VisitUs({ heading, primary }: { heading?: string; primary?: boolean }) {
   const biz = useBusiness();
   const { t } = useLang();
   return (
     <div className="visit">
-      <div className="card stack">
-        {heading && <h2 className="h1">{heading}</h2>}
+      <div className="card stack" style={{ gap: 20 }}>
+        {heading && <h2 className="h2">{heading}</h2>}
         <div className="info-row">
           <Icon.MapPin />
           <div><strong>{t('loc.address')}</strong><p className="silver small">{biz.address}</p></div>
@@ -25,13 +37,8 @@ export function VisitUs({ heading }: { heading?: string }) {
           <div><strong>{t('loc.hours')}</strong><p className="silver small">{biz.hours} · {t('loc.parking')}</p></div>
         </div>
         <div className="stack-sm" style={{ marginTop: 'auto' }}>
-          {biz.messengerUrl && (
-            <a className="btn btn-messenger btn-block" href={biz.messengerUrl} target="_blank" rel="noreferrer"><Icon.Messenger size={18} /> {t('home.messageUs')}</a>
-          )}
-          <div className="grid-2" style={{ gap: 8 }}>
-            <a className="btn btn-secondary" href={telHref(biz.supportPhone)}><Icon.Phone size={16} /> {t('home.callUs')}</a>
-            <a className="btn btn-secondary" href={mapLinkUrl(biz.address)} target="_blank" rel="noreferrer"><Icon.MapPin size={16} /> {t('home.getDirections')}</a>
-          </div>
+          <a className={`btn btn-block ${primary ? 'btn-primary' : 'btn-secondary'}`} href={mapLinkUrl(biz.address)} target="_blank" rel="noreferrer"><Icon.MapPin size={18} /> {t('home.getDirections')}</a>
+          <ContactButtons />
         </div>
       </div>
       <iframe className="map-frame" title={t('loc.mapTitle')} src={mapEmbedUrl(biz.address)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />

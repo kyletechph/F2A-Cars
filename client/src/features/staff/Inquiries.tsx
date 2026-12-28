@@ -44,7 +44,7 @@ export function Inquiries() {
           <>
             <div className="stack" style={{ padding: 16 }}>
               {list.data!.items.map((i) => (
-                <article key={i.id} className="surface stack-sm">
+                <article key={i.id} className="surface stack">
                   <div className="row-between wrap">
                     <div>
                       <strong>{i.name}</strong> <span className="muted small">· {i.topic}</span>
@@ -54,8 +54,8 @@ export function Inquiries() {
                   </div>
                   {i.message && <p className="small">“{i.message}”</p>}
                   <div className="row wrap small">
-                    <a className="link" href={`mailto:${i.email}?subject=${encodeURIComponent(`Your inquiry about the ${i.vehicle}`)}`}>{i.email}</a>
-                    {i.phone && <a className="link" href={`tel:${i.phone}`}>{i.phone}</a>}
+                    <a className="btn btn-secondary btn-sm" title={i.email} href={`mailto:${i.email}?subject=${encodeURIComponent(`Your inquiry about the ${i.vehicle}`)}`}><Icon.Mail size={16} /> {i.email}</a>
+                    {i.phone && <a className="btn btn-secondary btn-sm" href={`tel:${i.phone}`}><Icon.Phone size={16} /> {i.phone}</a>}
                     <span className="muted">Prefers {i.contactPreference}</span>
                   </div>
                   {i.handledAt ? (

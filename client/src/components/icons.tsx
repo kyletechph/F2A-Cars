@@ -27,6 +27,8 @@ export const Icon = {
   ArrowRight: (p: P) => <svg {...base(p)}><path d="M5 12h14M13 6l6 6-6 6" /></svg>,
   ArrowLeft: (p: P) => <svg {...base(p)}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>,
   ArrowUpRight: (p: P) => <svg {...base(p)}><path d="M7 17 17 7M8 7h9v9" /></svg>,
+  ChevronDown: (p: P) => <svg {...base(p)}><path d="m6 9 6 6 6-6" /></svg>,
+  Mail: (p: P) => <svg {...base(p)}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></svg>,
   Check: (p: P) => <svg {...base(p)}><path d="m5 12 4.5 4.5L19 7" /></svg>,
   Upload: (p: P) => <svg {...base(p)}><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>,
   Download: (p: P) => <svg {...base(p)}><path d="M12 4v12M7 11l5 5 5-5M4 20h16" /></svg>,

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from '../../components/icons';
-import { BackLink, Button, ButtonLink, ErrorState, Loading, StatusBadge, useToast } from '../../components/ui';
+import { BackLink, Button, ErrorState, Loading, StatusBadge, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { dateTime } from '../../lib/format';
 import type { Application, Doc } from '../../lib/types';
@@ -26,35 +26,37 @@ export function Documents() {
   const canUpload = a.status === 'in_review';
 
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: '16px 0' }}><BackLink to="/garage">My Garage</BackLink></div>
-      <div className="stack-lg">
-        <div className="stack-sm">
-          <h1 className="h1">Your documents.<br /><span className="silver">Safely in one place.</span></h1>
-          <p className="small silver"><span className="mono">{a.reference}</span> · Only you and authorized reviewers can access these documents.</p>
+    <div className="container page">
+      <BackLink to={`/garage/applications/${ref}`}>Application {a.reference}</BackLink>
+      <div className="page-title">
+        <h1 className="h1">Your documents, safely in one place.</h1>
+        <p>Only you and authorized reviewers can open these.</p>
+      </div>
+      <div className="split">
+        <div className="split-main">
+          {canUpload && attention.map((d) => <UploadCard key={d.id} doc={d} reference={ref} />)}
+          {canUpload && attention.length === 0 && <div className="alert ok"><Icon.Check size={20} /> <span>Nothing to upload right now. We’ll tell you if we need anything else.</span></div>}
+          {!canUpload && <div className="alert">{a.status === 'draft' ? 'Submit your application first, then upload documents here.' : 'Uploads are closed for this application.'}</div>}
         </div>
-
-        {canUpload && attention.length > 0 && <span className="eyebrow" style={{ color: 'var(--warn)' }}>{attention.length} document{attention.length > 1 ? 's' : ''} need{attention.length === 1 ? 's' : ''} attention</span>}
-        {canUpload && attention.map((d) => <UploadCard key={d.id} doc={d} reference={ref} />)}
-        {!canUpload && a.status === 'draft' && <div className="alert">Submit your application first, then upload documents here.</div>}
-
-        <section className="card stack">
-          <h2 className="h3">Document checklist</h2>
-          {a.documents.map((d) => (
-            <div key={d.id} className="row-between">
-              <div className="stack-sm" style={{ gap: 0 }}>
-                <strong className="small">{d.label}</strong>
-                <span className="xs muted">
-                  {d.status === 'verified' ? `Verified ${dateTime(d.verifiedAt).toLowerCase()}` : d.status === 'pending_review' ? `Received ${dateTime(d.uploadedAt).toLowerCase()} · in review` : d.status === 'not_ready' ? 'Available after approval' : d.status === 'rejected' ? d.rejectionReason : 'Needed'}
-                </span>
-              </div>
-              <StatusBadge status={d.status} />
-            </div>
-          ))}
-        </section>
-
-        <div className="alert small"><Icon.Help size={18} /> <span>Need to replace a verified document? Contact your team so we can keep your application accurate.</span></div>
-        <ButtonLink to={`/garage/applications/${ref}`} variant="secondary" block>Back to application</ButtonLink>
+        <div className="split-side">
+          <section className="card stack">
+            <h2 className="h3">Document checklist</h2>
+            <ul className="rows">
+              {a.documents.map((d) => (
+                <li key={d.id}>
+                  <span>
+                    <strong style={{ display: 'block' }}>{d.label}</strong>
+                    <span className="small silver">
+                      {d.status === 'verified' ? `Verified ${dateTime(d.verifiedAt).toLowerCase()}` : d.status === 'pending_review' ? `Received ${dateTime(d.uploadedAt).toLowerCase()}` : d.status === 'not_ready' ? 'Available after approval' : d.status === 'rejected' ? d.rejectionReason : ''}
+                    </span>
+                  </span>
+                  <StatusBadge status={d.status} />
+                </li>
+              ))}
+            </ul>
+          </section>
+          <p className="small muted">Need to replace a verified document? Contact your team so we can keep your application accurate.</p>
+        </div>
       </div>
     </div>
   );
@@ -96,8 +98,8 @@ function UploadCard({ doc, reference }: { doc: Doc; reference: string }) {
   }
 
   return (
-    <div className="card stack" style={{ borderColor: doc.status === 'rejected' ? 'var(--danger)' : 'var(--line-strong)' }}>
-      <div className="row"><Icon.Upload /> <strong>{doc.label}</strong></div>
+    <div className="card stack" style={{ borderColor: doc.status === 'rejected' ? 'var(--danger)' : undefined }}>
+      <h2 className="h3">{doc.label}</h2>
       {doc.status === 'rejected' && doc.rejectionReason && <div className="alert error small">{doc.rejectionReason}</div>}
       {doc.status === 'requested' && doc.rejectionReason && <div className="alert warn small">{doc.rejectionReason}</div>}
       <p className="small silver">{HELP[doc.type]}</p>
@@ -108,14 +110,17 @@ function UploadCard({ doc, reference }: { doc: Doc; reference: string }) {
           <span className="muted">{Math.round(file.size / 1024)} KB</span>
         </div>
       ) : (
-        <Button variant="secondary" onClick={() => input.current?.click()}>Choose file or camera</Button>
+        <div className="drop">
+          <Icon.Upload size={24} />
+          <Button variant="secondary" onClick={() => input.current?.click()}>Choose file or camera</Button>
+          <span className="xs muted">PDF, JPG or PNG · Up to 10 MB per file</span>
+        </div>
       )}
-      <span className="xs muted">PDF, JPG or PNG · Up to 10 MB per file</span>
       {error && <div className="alert error small" role="alert">{error}</div>}
       {file && (
         <div className="row">
           <Button loading={progress === 'uploading'} onClick={upload}>Upload securely</Button>
-          <Button variant="ghost" onClick={() => setFile(null)} disabled={progress === 'uploading'}>Choose another</Button>
+          <Button variant="quiet" onClick={() => setFile(null)} disabled={progress === 'uploading'}>Choose another</Button>
         </div>
       )}
     </div>

@@ -67,24 +67,21 @@ export function ApplicationReview() {
         <div>
           <BackLink to="/staff/applications">Back to applications</BackLink>
           <h1 className="h1">Application {a.reference}</h1>
-          <p>{a.customer?.name} / {a.vehicle?.title} / <StatusBadge status={a.stage} label={a.stageLabel} /></p>
+          <p>{a.customer?.name} · {a.vehicle?.title}</p>
         </div>
+        <StatusBadge status={a.stage} label={a.stageLabel} />
       </div>
 
       <div className="ws-split">
         <div className="stack">
-          <section className="card stack">
-            <div className="row-between"><h2 className="h2">Applicant details</h2><span className="badge ok dot">Identity {required.find((d) => d.type === 'drivers_license')?.status === 'verified' ? 'verified' : 'pending'}</span></div>
-            <dl className="kv">
-              <dt>Name</dt><dd>{p.firstName} {p.lastName}</dd>
-              <dt>Email</dt><dd>{p.email}</dd>
-              <dt>Phone</dt><dd>{p.phone}</dd>
-              <dt>Address</dt><dd>{p.address?.city}, {p.address?.state ?? ''} {p.address?.zip}</dd>
-              <dt>Submitted</dt><dd>{dateTime(a.submittedAt)}</dd>
-              {a.paymentMethod === 'finance' && (<><dt>Employment</dt><dd style={{ textTransform: 'capitalize' }}>{String(p.employmentStatus ?? '—').replace(/_/g, ' ')}</dd><dt>Annual income</dt><dd>{money(p.annualIncomeCents)}</dd><dt>Monthly housing</dt><dd>{money(p.monthlyHousingCents)}</dd></>)}
-            </dl>
-          </section>
-
+          {nextAction && (
+            <section className="card stack" style={{ borderColor: allVerified && lenderOk ? 'var(--ok)' : 'var(--warn)' }}>
+              <h2 className="h3">Next action</h2>
+              <p className="small silver">{nextAction}</p>
+              {canReview && <Button disabled={!allVerified || !lenderOk} loading={m.approve.isPending} onClick={() => m.approve.mutate()}>Mark ready for agreement</Button>}
+              <span className="xs muted">Approval prerequisites cannot be overridden.</span>
+            </section>
+          )}
           <section className="card stack">
             <div className="row-between"><h2 className="h2">Required documents</h2>{canReview && inReview && <Button variant="ghost" size="sm" onClick={() => setRequestOpen(true)}>Request or replace a document</Button>}</div>
             {a.documents.map((d) => (
@@ -106,6 +103,18 @@ export function ApplicationReview() {
               </div>
             ))}
             <span className="xs muted">Every document view is recorded in the audit log.</span>
+          </section>
+
+          <section className="card stack">
+            <div className="row-between"><h2 className="h2">Applicant details</h2><span className="badge ok dot">Identity {required.find((d) => d.type === 'drivers_license')?.status === 'verified' ? 'verified' : 'pending'}</span></div>
+            <dl className="kv">
+              <dt>Name</dt><dd>{p.firstName} {p.lastName}</dd>
+              <dt>Email</dt><dd>{p.email}</dd>
+              <dt>Phone</dt><dd>{p.phone}</dd>
+              <dt>Address</dt><dd>{p.address?.city}, {p.address?.state ?? ''} {p.address?.zip}</dd>
+              <dt>Submitted</dt><dd>{dateTime(a.submittedAt)}</dd>
+              {a.paymentMethod === 'finance' && (<><dt>Employment</dt><dd style={{ textTransform: 'capitalize' }}>{String(p.employmentStatus ?? '—').replace(/_/g, ' ')}</dd><dt>Annual income</dt><dd>{money(p.annualIncomeCents)}</dd><dt>Monthly housing</dt><dd>{money(p.monthlyHousingCents)}</dd></>)}
+            </dl>
           </section>
 
           <section className="card stack">
@@ -140,14 +149,6 @@ export function ApplicationReview() {
             <span className="xs muted">Illustrative customer estimate. Final terms require lender approval and signed disclosures.</span>
           </section>
 
-          {nextAction && (
-            <section className="card stack" style={{ borderColor: allVerified && lenderOk ? 'var(--ok)' : undefined }}>
-              <h2 className="h3">Next action</h2>
-              <p className="small silver">{nextAction}</p>
-              {canReview && <Button disabled={!allVerified || !lenderOk} loading={m.approve.isPending} onClick={() => m.approve.mutate()}>Mark ready for agreement</Button>}
-              <span className="xs muted">Approval prerequisites cannot be overridden.</span>
-            </section>
-          )}
           {a.status === 'delivery_scheduled' && a.delivery && (
             <section className="card stack">
               <h2 className="h3">Handover</h2>
@@ -166,7 +167,7 @@ export function ApplicationReview() {
             <h2 className="h3">Application history</h2>
             <ul className="timeline">{a.history.map((h, i) => <li key={i}><span className="small">{dateTime(h.at)} · {h.actor ? `${h.actor} · ` : ''}{h.label}</span></li>)}</ul>
           </section>
-          {canReview && !['completed', 'cancelled'].includes(a.status) && <Button variant="ghost" onClick={() => setCancelOpen(true)}>Cancel application</Button>}
+          {canReview && !['completed', 'cancelled'].includes(a.status) && <Button variant="quiet" onClick={() => setCancelOpen(true)}>Cancel application</Button>}
         </div>
       </div>
 

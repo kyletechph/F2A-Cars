@@ -35,8 +35,8 @@ export function Applications() {
   return (
     <>
       <WsHead
-        title="Keep every application moving."
-        sub="Purchase applications / Review queue"
+        title="Purchase applications"
+        sub="Keep every application moving."
         actions={<Button variant="secondary" onClick={async () => { try { toast(`Exported ${await download(`/staff/applications/export.csv${query}`, 'applications.csv')}`); } catch (e) { toast((e as Error).message, 'error'); } }}><Icon.Download size={16} /> Export</Button>}
       />
       <div className="grid-4" style={{ marginBottom: 16 }}>

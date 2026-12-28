@@ -17,7 +17,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; loading?: boolean; block?: boolean; size?: 'sm' };
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet' | 'ghost' | 'danger'; loading?: boolean; block?: boolean; size?: 'sm' };
 export function Button({ variant = 'primary', loading, block, size, className = '', children, disabled, ...rest }: BtnProps) {
   return (
     <button className={`btn btn-${variant} ${block ? 'btn-block' : ''} ${size === 'sm' ? 'btn-sm' : ''} ${className}`} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
@@ -173,14 +173,15 @@ export function Pager({ page, pageSize, total, onPage, noun }: { page: number; p
 
 export function Steps({ steps, current }: { steps: string[]; current: number }) {
   return (
-    <ol className="steps" aria-label="Progress">
-      {steps.map((s, i) => (
-        <li key={s} className={i === current ? 'current' : i < current ? 'done' : ''} aria-current={i === current ? 'step' : undefined}>
-          <span className="num">{i < current ? <Icon.Check size={12} /> : i + 1}</span>
-          {s}
-        </li>
-      ))}
-    </ol>
+    <div>
+      <ol className={`steps ${steps.length > 3 ? 'many' : ''}`} aria-label="Progress">
+        {steps.map((s, i) => (
+          <li key={s} className={i === current ? 'current' : i < current ? 'done' : ''} aria-current={i === current ? 'step' : undefined}>{s}</li>
+        ))}
+      </ol>
+      {/* Screen readers already get this from the list above. */}
+      {steps.length > 3 && <p className="step-now" aria-hidden>Step {current + 1} of {steps.length} · {steps[current]}</p>}
+    </div>
   );
 }
 

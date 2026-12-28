@@ -42,9 +42,16 @@ export function InventoryManagement() {
   return (
     <>
       <WsHead
-        title="Inventory management"
+        title="Inventory"
         sub="One source of truth for every vehicle in the showroom."
-        actions={can('inventory.edit') && <ButtonLink to="/staff/inventory/new"><Icon.Plus size={16} /> Add vehicle</ButtonLink>}
+        actions={
+          <>
+            <Button variant="quiet" onClick={async () => { try { toast(`Exported ${await download('/staff/inventory/export.csv', 'inventory.csv')}`); } catch (e) { toast((e as Error).message, 'error'); } }}>
+            <Icon.Download size={16} /> Export
+          </Button>
+            {can('inventory.edit') && <ButtonLink to="/staff/inventory/new"><Icon.Plus size={18} /> Add vehicle</ButtonLink>}
+          </>
+        }
       />
       <div className="grid-4" style={{ marginBottom: 16 }}>
         <Stat label="Total inventory" value={c.all ?? '—'} />
@@ -68,9 +75,6 @@ export function InventoryManagement() {
             <option value="price_asc">Price: low to high</option>
             <option value="title">Make & model</option>
           </select>
-          <Button variant="secondary" onClick={async () => { try { toast(`Exported ${await download('/staff/inventory/export.csv', 'inventory.csv')}`); } catch (e) { toast((e as Error).message, 'error'); } }}>
-            <Icon.Download size={16} /> Export
-          </Button>
         </div>
         <div className="tabs" role="tablist" style={{ padding: '0 16px' }}>
           {TABS.map(([value, label, key]) => (
@@ -85,24 +89,24 @@ export function InventoryManagement() {
           <>
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>VIN</th><th>Car</th><th>Year</th><th>Status</th><th>Asking price</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th>Car</th><th>VIN / chassis</th><th>Added</th><th>Status</th><th>Asking price</th><th><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {list.data!.items.map((v) => (
                     <tr key={v.id}>
-                      <td className="mono xs silver">{v.vin}</td>
                       <td>
                         <div className="row">
-                          <img src={v.photos[0] ?? '/f2a-logo.png'} alt="" style={{ width: 64, height: 43, objectFit: 'cover', borderRadius: 4 }} />
+                          <img src={v.photos[0] ?? '/f2a-logo.png'} alt="" style={{ width: 72, height: 48, objectFit: 'cover', borderRadius: 6 }} />
                           <div className="stack-sm" style={{ gap: 0 }}>
                             <strong>{v.year} {v.make} {v.model}</strong>
                             <span className="xs silver">{[v.trim, v.exteriorColor, km(v.mileage)].filter(Boolean).join(' · ')}</span>
-                            <span className="xs muted">{v.stockId} · Added {date(v.createdAt, { month: 'short', day: 'numeric' })}</span>
+                            <span className="xs muted">{v.stockId}</span>
                           </div>
                         </div>
                       </td>
-                      <td>{v.year}</td>
+                      <td className="mono small">{v.vin}</td>
+                      <td className="small" style={{ whiteSpace: 'nowrap' }}>{date(v.createdAt, { month: 'short', day: 'numeric' })}</td>
                       <td><StatusBadge status={v.status} /></td>
-                      <td className="mono">{money(v.priceCents)}</td>
+                      <td className="mono"><strong>{money(v.priceCents)}</strong></td>
                       <td><Link to={`/staff/inventory/${v.stockId}`} className="arrow-link small">{can('inventory.edit') ? 'Edit' : 'View'} <Icon.ArrowRight size={14} /></Link></td>
                     </tr>
                   ))}

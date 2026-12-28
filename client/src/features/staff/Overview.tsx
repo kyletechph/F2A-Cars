@@ -39,6 +39,7 @@ export function Overview() {
       </div>
 
       <div className="ws-split">
+        <div className="stack">
         <section className="card stack">
           <div className="row-between">
             <h2 className="h2">Performance at a glance</h2>
@@ -57,24 +58,7 @@ export function Overview() {
             ))}
           </div>
         </section>
-
-        <section className="card stack">
-          <div className="row-between"><h2 className="h2">Next in your queue</h2><span className="badge">{d.queue.length}</span></div>
-          {d.queue.length === 0 ? <p className="silver small">Nothing waiting on you. Nice.</p> : d.queue.map((item) => (
-            <Link key={item.reference} to={item.href} className="row-between" style={{ paddingBottom: 12, borderBottom: '1px solid var(--line)' }}>
-              <div className="stack-sm" style={{ gap: 2 }}>
-                <strong className="small">{item.customer}</strong>
-                <span className="xs silver">{item.subject} · {item.reference} · {ago(item.at)}</span>
-              </div>
-              <Icon.ArrowRight size={18} />
-            </Link>
-          ))}
-          {can('tradeins.view') && <ButtonLink to="/staff/trade-ins" variant="secondary" size="sm">Open approval workflow →</ButtonLink>}
-          {!can('tradeins.view') && can('inventory.edit') && <ButtonLink to="/staff/inventory" variant="secondary" size="sm">Open inventory →</ButtonLink>}
-        </section>
-      </div>
-
-      <section className="card stack" style={{ marginTop: 16 }}>
+      <section className="card stack">
         <div className="row-between">
           <h2 className="h2">{can('audit.read') ? 'Recent activity' : 'Your recent activity'}</h2>
           {can('audit.read') && <Link to="/staff/audit" className="arrow-link small">View audit log <Icon.ArrowRight size={14} /></Link>}
@@ -93,6 +77,24 @@ export function Overview() {
           </table>
         )}
       </section>
+        </div>
+
+        <section className="card stack">
+          <div className="row-between"><h2 className="h2">Next in your queue</h2><span className={`badge ${d.queue.length ? 'warn dot' : ''}`}>{d.queue.length} waiting</span></div>
+          {d.queue.length === 0 ? <p className="silver small">Nothing waiting on you. Nice.</p> : d.queue.map((item) => (
+            <Link key={item.reference} to={item.href} className="row-between" style={{ paddingBottom: 12, borderBottom: '1px solid var(--line)' }}>
+              <div className="stack-sm" style={{ gap: 2 }}>
+                <strong className="small">{item.customer}</strong>
+                <span className="xs silver">{item.subject} · {item.reference} · {ago(item.at)}</span>
+              </div>
+              <Icon.ArrowRight size={18} />
+            </Link>
+          ))}
+          {can('tradeins.view') && <ButtonLink to="/staff/trade-ins" block>Open approval workflow</ButtonLink>}
+          {!can('tradeins.view') && can('inventory.edit') && <ButtonLink to="/staff/inventory" block>Open inventory</ButtonLink>}
+        </section>
+      </div>
+
       <div className="status-line"><span>● All systems operational</span><span>Data updated {new Date(q.dataUpdatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} · Staff activity is audited</span></div>
     </>
   );

@@ -22,28 +22,28 @@ export function Notifications() {
   }, [q.data?.unread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div className="page-head">
-        <h1 className="h1">Notifications.</h1>
-        <p className="silver">Updates on your applications, documents, offers and delivery.</p>
+    <div className="container page" style={{ paddingTop: 32 }}>
+      <div className="page-title">
+        <h1 className="h1">Notifications</h1>
+        <p>Updates on your applications, documents, offers and delivery.</p>
       </div>
       {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} retry={q.refetch} /> : q.data!.items.length === 0 ? (
         <Empty icon={<Icon.Bell />} title="You’re all caught up.">We’ll let you know when something needs your attention.</Empty>
       ) : (
-        <ul className="stack-sm" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        <ul className="notes">
           {q.data!.items.map((n) => {
             const inner = (
-              <div className="card card-tight row" style={{ alignItems: 'flex-start', borderColor: n.read ? undefined : 'var(--line-strong)' }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 8, background: n.read ? 'transparent' : 'var(--red)', flexShrink: 0 }} aria-label={n.read ? undefined : 'New'} />
-                <div className="grow stack-sm" style={{ gap: 2 }}>
+              <>
+                <Icon.Bell size={22} style={{ flexShrink: 0, color: n.read ? 'var(--muted)' : 'var(--red)' }} />
+                <span className="grow stack-sm" style={{ gap: 4 }}>
                   <strong>{n.title}</strong>
-                  <p className="small silver">{n.body}</p>
+                  <span className="small silver">{n.body}</span>
                   <span className="xs muted">{dateTime(n.createdAt)}</span>
-                </div>
-                {n.link && <Icon.ArrowRight size={16} />}
-              </div>
+                </span>
+                {!n.read && <span className="badge danger dot">New</span>}
+              </>
             );
-            return <li key={n.id}>{n.link ? <Link to={n.link}>{inner}</Link> : inner}</li>;
+            return <li key={n.id} className={n.read ? '' : 'new'}>{n.link ? <Link to={n.link}>{inner}</Link> : <div>{inner}</div>}</li>;
           })}
         </ul>
       )}

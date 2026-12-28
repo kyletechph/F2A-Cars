@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Icon } from '../../components/icons';
-import { useSaved, VehicleCard, VehicleGridSkeleton } from '../../components/VehicleCard';
+import { EstimateNote, useSaved, VehicleCard, VehicleGridSkeleton } from '../../components/VehicleCard';
 import { Button, Empty, ErrorState, Pager } from '../../components/ui';
+import { ContactButtons } from '../../components/VisitUs';
 import { api, qs } from '../../lib/api';
 import { useLang } from '../../lib/i18n';
 import type { Paged, Vehicle } from '../../lib/types';
@@ -15,9 +16,6 @@ interface Facets {
 
 const MULTI = ['make', 'bodyType', 'fuel', 'drivetrain'] as const;
 const FACET_KEY = { make: 'inv.make', bodyType: 'inv.bodyType', fuel: 'inv.fuel', drivetrain: 'inv.drivetrain' } as const;
-/** Shortcuts shown above the results: the brands and body types Filipino buyers look for most. */
-const POPULAR_MAKES = ['Toyota', 'Honda', 'Mitsubishi', 'Nissan', 'Ford'];
-const POPULAR_BODIES = ['SUV', 'Sedan', 'MPV', 'Pickup'];
 const peso = (n: number) => `₱${n.toLocaleString('en-PH')}`;
 
 export function InventorySearch() {
@@ -65,6 +63,13 @@ export function InventorySearch() {
 
   const filters = (
     <div className="stack-sm" aria-label={t('inv.filters')}>
+      <div className="filter-group">
+        <span className="label" aria-hidden>{t('inv.maxPrice')}</span>
+        <select aria-label={t('inv.maxPrice')} className="select" value={get('maxPrice') ?? ''} onChange={(e) => update({ maxPrice: e.target.value || undefined })}>
+          <option value="">{t('inv.anyPrice')}</option>
+          {[500_000, 750_000, 1_000_000, 1_500_000, 2_000_000, 3_000_000, 5_000_000].map((p) => <option key={p} value={p}>{t('inv.under', { x: peso(p) })}</option>)}
+        </select>
+      </div>
       {MULTI.map((k) => (
         <fieldset key={k} className="filter-group" style={{ border: 0, margin: 0, borderBottom: '1px solid var(--line)' }}>
           <legend className="label" style={{ marginBottom: 8 }}>{t(FACET_KEY[k])}</legend>
@@ -78,22 +83,15 @@ export function InventorySearch() {
         </fieldset>
       ))}
       <div className="filter-group">
-        <label className="label" htmlFor="f-price">{t('inv.maxPrice')}</label>
-        <select id="f-price" className="select" value={get('maxPrice') ?? ''} onChange={(e) => update({ maxPrice: e.target.value || undefined })}>
-          <option value="">{t('inv.anyPrice')}</option>
-          {[500_000, 750_000, 1_000_000, 1_500_000, 2_000_000, 3_000_000, 5_000_000].map((p) => <option key={p} value={p}>{t('inv.under', { x: peso(p) })}</option>)}
-        </select>
-      </div>
-      <div className="filter-group">
-        <label className="label" htmlFor="f-km">{t('inv.maxMileage')}</label>
-        <select id="f-km" className="select" value={get('maxMileage') ?? ''} onChange={(e) => update({ maxMileage: e.target.value || undefined })}>
+        <span className="label" aria-hidden>{t('inv.maxMileage')}</span>
+        <select aria-label={t('inv.maxMileage')} className="select" value={get('maxMileage') ?? ''} onChange={(e) => update({ maxMileage: e.target.value || undefined })}>
           <option value="">{t('inv.anyMileage')}</option>
           {[20_000, 50_000, 80_000, 120_000].map((m) => <option key={m} value={m}>{t('inv.under', { x: `${m.toLocaleString('en-PH')} km` })}</option>)}
         </select>
       </div>
       <div className="filter-group" style={{ borderBottom: 0 }}>
-        <label className="label" htmlFor="f-year">{t('inv.year')}</label>
-        <select id="f-year" className="select" value={get('minYear') ?? ''} onChange={(e) => update({ minYear: e.target.value || undefined })}>
+        <span className="label" aria-hidden>{t('inv.year')}</span>
+        <select aria-label={t('inv.year')} className="select" value={get('minYear') ?? ''} onChange={(e) => update({ minYear: e.target.value || undefined })}>
           <option value="">{t('inv.anyYear')}</option>
           {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i).map((y) => <option key={y} value={y}>{t('inv.orNewer', { y })}</option>)}
         </select>
@@ -102,57 +100,59 @@ export function InventorySearch() {
     </div>
   );
 
+  const sortSelect = (
+    <select className="select" style={{ width: 'auto', minWidth: 0 }} aria-label={t('inv.sort')} value={get('sort') ?? 'newest'} onChange={(e) => update({ sort: e.target.value })}>
+      {sorts.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+    </select>
+  );
+
   return (
     <div className="container">
       <div className="page-head">
         <h1 className="h1">{t('inv.title')}</h1>
         <p className="silver">{t('inv.sub')}</p>
       </div>
-      <form className="search-bar" role="search" onSubmit={submit} style={{ marginBottom: 12 }}>
-        <Icon.Search size={18} aria-hidden />
+      <form className="search-bar" role="search" onSubmit={submit} style={{ marginBottom: 24 }}>
+        <Icon.Search size={20} aria-hidden />
         <label htmlFor="inv-q" className="sr-only">{t('inv.searchLabel')}</label>
         <input id="inv-q" placeholder={t('home.searchPlaceholder')} value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn btn-primary" type="submit">{t('home.search')}</button>
       </form>
 
-      <div className="row wrap" style={{ gap: 8, marginBottom: 16 }} aria-label={t('inv.popular')}>
-        <span className="xs muted" style={{ marginRight: 4 }}>{t('inv.popular')}:</span>
-        {POPULAR_MAKES.map((m) => (
-          <button key={m} type="button" className="chip" aria-pressed={list('make').includes(m)} onClick={() => toggle('make', m)}>{m}</button>
-        ))}
-        <span aria-hidden style={{ width: 1, height: 20, background: 'var(--line-strong)', margin: '0 4px' }} />
-        {POPULAR_BODIES.map((b) => (
-          <button key={b} type="button" className="chip" aria-pressed={list('bodyType').includes(b)} onClick={() => toggle('bodyType', b)}>{b}</button>
-        ))}
-      </div>
-
-      <div className="row-between wrap" style={{ marginBottom: 16 }}>
-        <Button variant="secondary" size="sm" className="hide-desktop" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen}>
-          <Icon.Sliders size={16} /> {t('inv.filters')}{active ? ` · ${active}` : ''}
-        </Button>
-        <span className="small silver" aria-live="polite">{total === undefined ? ' ' : total === 1 ? t('inv.car') : t('inv.cars', { n: total })}</span>
-        <label className="row small">
-          <span className="silver">{t('inv.sort')}</span>
-          <select className="select" style={{ minHeight: 40, width: 'auto' }} value={get('sort') ?? 'newest'} onChange={(e) => update({ sort: e.target.value })}>
-            {sorts.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </label>
-      </div>
-
       <div className="filters-layout" style={{ paddingBottom: 48 }}>
-        <aside className="hide-mobile">{filters}</aside>
-        <section>
+        <aside className="hide-mobile">
+          <h2 className="h3 filters-title">{t('inv.filters')}</h2>
+          {filters}
+        </aside>
+        <section className="stack">
+          <div className="filter-tools hide-desktop">
+            <Button variant="quiet" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen}>
+              <Icon.Sliders size={18} /> {t('inv.filters')}{active ? ` · ${active}` : ''}
+            </Button>
+            {sortSelect}
+          </div>
+          <div className="row-between">
+            <strong aria-live="polite">{total === undefined ? ' ' : total === 1 ? t('inv.car') : t('inv.cars', { n: total })}</strong>
+            <span className="row small hide-mobile"><span className="silver">{t('inv.sort')}</span>{sortSelect}</span>
+          </div>
           {results.isLoading ? <VehicleGridSkeleton n={6} /> : results.isError ? <ErrorState error={results.error} retry={results.refetch} /> : results.data!.items.length === 0 ? (
             <Empty icon={<Icon.Search />} title={t('inv.empty')} action={<Button variant="secondary" onClick={() => setParams({})}>{t('inv.clearSearch')}</Button>}>
               {t('inv.emptySub')}
             </Empty>
           ) : (
-            <div className="stack">
-              <div className="grid-3" style={{ opacity: results.isPlaceholderData ? 0.6 : 1 }}>
+            <>
+              <div className="cars" style={{ opacity: results.isPlaceholderData ? 0.6 : 1 }}>
                 {results.data!.items.map((v) => <VehicleCard key={v.id} v={v} saved={saved} />)}
+                {/* Fills whatever is left of the last row. */}
+                <div className="cant-find" style={{ '--span': 3 - (results.data!.items.length % 3) } as CSSProperties}>
+                  <h2 className="h2">{t('inv.cantFind')}</h2>
+                  <p className="silver">{t('inv.cantFindSub')}</p>
+                  <ContactButtons />
+                </div>
               </div>
               {results.data!.total > results.data!.pageSize && <Pager page={page} pageSize={12} total={results.data!.total} noun="cars" onPage={(p) => update({ page: String(p) })} />}
-            </div>
+              <EstimateNote cars={results.data!.items} />
+            </>
           )}
         </section>
       </div>

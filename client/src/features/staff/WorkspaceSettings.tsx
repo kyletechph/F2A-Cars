@@ -62,7 +62,7 @@ export function WorkspaceSettings() {
 
   return (
     <>
-      <WsHead title="Set the rules of the road." sub="Workspace settings / Administrator access" actions={<Button disabled={!dirty} loading={busy && !reauthOpen} onClick={() => (policyChanged ? setReauthOpen(true) : save())}>Save settings</Button>} />
+      <WsHead title="Workspace settings" sub="Changes are audited. Security updates ask you to verify your identity again." actions={<Button disabled={!dirty} loading={busy && !reauthOpen} onClick={() => (policyChanged ? setReauthOpen(true) : save())}>Save settings</Button>} />
       {error && !reauthOpen && <div className="alert error" style={{ marginBottom: 16 }}>{error}</div>}
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <div className="stack">
