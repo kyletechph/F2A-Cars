@@ -24,6 +24,7 @@ export function TradeInReview() {
   const [approveNote, setApproveNote] = useState('');
   const [info, setInfo] = useState({ requestType: 'service_history', message: '' });
   const [decline, setDecline] = useState({ reason: '', message: '' });
+  const [action, setAction] = useState<'approve' | 'request_info' | 'decline'>('approve');
   const [confirm, setConfirm] = useState<null | 'approve' | 'request_info' | 'decline'>(null);
   const [conflict, setConflict] = useState<{ latestOfferCents: number | null; latestStatus: string } | null>(null);
 
@@ -79,87 +80,61 @@ export function TradeInReview() {
       <div className="ws-head">
         <div>
           <BackLink to="/staff/trade-ins">Back to appraisals</BackLink>
-          <h1 className="h1">Make the next move clear.</h1>
-          <p>Trade-in {t.reference} / {t.customer?.name} · {car} · {km(v.mileage)} <StatusBadge status={t.status} label={LABEL[t.status]} /></p>
+          <h1 className="h1">{car}</h1>
+          <p>Trade-in {t.reference} · {t.customer?.name} · {km(v.mileage)}</p>
         </div>
+        <StatusBadge status={t.status} label={LABEL[t.status]} />
       </div>
 
-      <div className="grid-3" style={{ marginBottom: 16 }}>
-        <section className="card stack-sm">
-          <h2 className="h3">Vehicle</h2>
-          <dl className="kv small">
-            <dt>VIN</dt><dd className="mono">{v.vin}</dd>
-            <dt>Mileage</dt><dd>{km(v.mileage)}</dd>
-            <dt>Ownership</dt><dd style={{ textTransform: 'capitalize' }}>{t.details.ownership}</dd>
-            <dt>ZIP</dt><dd>{t.details.zip}</dd>
-          </dl>
-        </section>
-        <section className="card stack-sm">
-          <h2 className="h3">Condition (customer-reported)</h2>
-          <dl className="kv small">
-            <dt>Overall</dt><dd style={{ textTransform: 'capitalize' }}>{c.overall}</dd>
-            <dt>Accidents</dt><dd style={{ textTransform: 'capitalize' }}>{c.accidents}</dd>
-            <dt>Warning lights</dt><dd>{c.warningLights ? 'Yes' : 'No'}</dd>
-            <dt>Keys · tires</dt><dd>{c.keys} · {c.tires}</dd>
-            <dt>Mods · smoker</dt><dd>{c.modifications ? 'Yes' : 'No'} · {c.smoker ? 'Yes' : 'No'}</dd>
-          </dl>
-          {c.notes && <p className="small silver">“{c.notes}”</p>}
-        </section>
-        <section className="card stack-sm">
-          <h2 className="h3">Reference valuation</h2>
-          <span className="value h1 mono">{money(valuation.midCents)}</span>
-          <span className="small silver">Range {money(valuation.lowCents)}–{money(valuation.highCents)}</span>
-          <span className="xs muted">Market heuristic. Second review required at {money(policy.secondReviewThresholdCents)}+.</span>
-        </section>
-      </div>
-
+      <div className="ws-split">
+      <div className="stack">
       {t.details.replies?.length > 0 && (
-        <section className="card stack-sm" style={{ marginBottom: 16 }}>
+        <section className="card stack-sm">
           <h2 className="h3">Customer replies</h2>
           {t.details.replies.map((r: { message: string; at: string }, i: number) => <div key={i} className="surface small">{r.message}<br /><span className="xs muted">{dateTime(r.at)}</span></div>)}
         </section>
       )}
 
       {t.status === 'pending_second_review' && pending && (
-        <div className={`alert ${ownEscalation ? 'warn' : 'brand'}`} style={{ marginBottom: 16 }}>
+        <div className={`alert ${ownEscalation ? 'warn' : 'brand'}`}>
           <div>{pending.requestedByName} escalated an offer of <strong>{money(pending.amountCents)}</strong>. {ownEscalation ? 'A reviewer cannot approve their own escalation. Another reviewer must confirm.' : 'Confirm the amount to send it, or request information / decline.'}</div>
         </div>
       )}
 
       {open ? (
-        <>
-          <p className="small silver" style={{ marginBottom: 12 }}>Alternative actions are shown side by side. Only one decision is submitted at a time.</p>
-          <div className="panel-3">
-            <section className="card stack">
-              <span className="eyebrow">01 · Approve</span>
-              <h2 className="h2">Send this offer?</h2>
-              <TextInput label="Offer amount (₱)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={t.status === 'pending_second_review'} />
+        <section className="card card-flush">
+          <div className="tabs" role="tablist" aria-label="Decision" style={{ padding: '0 16px' }}>
+            {([['approve', 'Send an offer'], ['request_info', 'Request info'], ['decline', 'Decline']] as const).map(([k, l]) => (
+              <button key={k} type="button" role="tab" id={`tab-${k}`} aria-controls="decision-panel" aria-selected={action === k} onClick={() => setAction(k)}>{l}</button>
+            ))}
+          </div>
+          <div id="decision-panel" role="tabpanel" aria-labelledby={`tab-${action}`} style={{ padding: 24 }}>
+            {action === 'approve' && <div className="stack">
+              <div className="grid-2">
+              <TextInput label="Offer amount (₱)" hint={`Reference range ${money(valuation.lowCents)}–${money(valuation.highCents)}`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={t.status === 'pending_second_review'} />
               <TextInput label="Offer expires" type="date" value={expires} min={dayIso(new Date(Date.now() + 86_400_000))} onChange={(e) => setExpires(e.target.value)} disabled={t.status === 'pending_second_review'} />
+              </div>
               <TextInput label="Internal note (optional)" value={approveNote} onChange={(e) => setApproveNote(e.target.value)} />
               <p className="xs muted">The customer receives the offer in My Garage and by email. Acceptance and inspection are still required.</p>
               {needsSecond && <div className="alert warn small">Above {money(policy.secondReviewThresholdCents)}: this will go to a second reviewer before the customer sees it.</div>}
               <Checkbox checked={verified} onChange={setVerified}>I’ve verified the amount and appraisal.</Checkbox>
               <Button disabled={!verified || !Number.isFinite(cents) || cents < 100_000 || ownEscalation} onClick={() => setConfirm('approve')}>{needsSecond ? 'Escalate for second review' : 'Confirm & send offer'}</Button>
               <span className="xs muted">Approval is recorded with your identity and valuation snapshot.</span>
-            </section>
-            <section className="card stack">
-              <span className="eyebrow">02 · Request info</span>
-              <h2 className="h2">Keep the review moving.</h2>
+            </div>}
+            {action === 'request_info' && <div className="stack">
               <SelectInput label="Request type" value={info.requestType} onChange={(e) => setInfo({ ...info, requestType: e.target.value })} options={[{ value: 'service_history', label: 'Service history' }, { value: 'photos', label: 'More photos' }, { value: 'title', label: 'Title status' }, { value: 'payoff', label: 'Loan payoff' }, { value: 'other', label: 'Other' }]} />
               <TextArea label="Message to customer" value={info.message} onChange={(e) => setInfo({ ...info, message: e.target.value })} placeholder="Please confirm the date of the most recent service and add any available record." />
               <p className="xs muted">The review stays open. The customer can respond from My Garage.</p>
               <Button variant="secondary" disabled={info.message.trim().length < 5} onClick={() => setConfirm('request_info')}>Send information request</Button>
-            </section>
-            <section className="card stack">
-              <span className="eyebrow">03 · Decline</span>
-              <h2 className="h2">Explain the decision.</h2>
+            </div>}
+            {action === 'decline' && <div className="stack">
               <SelectInput label="Reason (required)" value={decline.reason} onChange={(e) => setDecline({ ...decline, reason: e.target.value })} options={[{ value: '', label: 'Select a reason' }, { value: 'condition', label: 'Condition outside our criteria' }, { value: 'title_issue', label: 'Title issue' }, { value: 'mileage', label: 'Mileage outside our criteria' }, { value: 'market', label: 'Limited market demand' }, { value: 'other', label: 'Other' }]} />
               <TextArea label="Customer-visible explanation" value={decline.message} onChange={(e) => setDecline({ ...decline, message: e.target.value })} placeholder="Write a clear, respectful explanation." />
               <p className="xs muted">No offer or acquisition is created. The customer is notified.</p>
               <Button variant="danger" disabled={!decline.reason || decline.message.trim().length < 10} onClick={() => setConfirm('decline')}>Confirm decline</Button>
-            </section>
+            </div>}
           </div>
-        </>
+        </section>
       ) : (
         <section className="card stack-sm">
           <h2 className="h3">Decision</h2>
@@ -175,11 +150,40 @@ export function TradeInReview() {
           {!can('tradeins.decide') && <p className="small muted">Your role can view appraisals but not decide them.</p>}
         </section>
       )}
-
-      <section className="card stack" style={{ marginTop: 16 }}>
+        <section className="card stack-sm">
+          <h2 className="h3">Condition (customer-reported)</h2>
+          <dl className="kv small">
+            <dt>Overall</dt><dd style={{ textTransform: 'capitalize' }}>{c.overall}</dd>
+            <dt>Accidents</dt><dd style={{ textTransform: 'capitalize' }}>{c.accidents}</dd>
+            <dt>Warning lights</dt><dd>{c.warningLights ? 'Yes' : 'No'}</dd>
+            <dt>Keys · tires</dt><dd>{c.keys} · {c.tires}</dd>
+            <dt>Mods · smoker</dt><dd>{c.modifications ? 'Yes' : 'No'} · {c.smoker ? 'Yes' : 'No'}</dd>
+          </dl>
+          {c.notes && <p className="small silver">“{c.notes}”</p>}
+        </section>
+      </div>
+      <div className="stack">
+        <section className="card stack-sm">
+          <h2 className="h3">Reference valuation</h2>
+          <span className="price mono">{money(valuation.midCents)}</span>
+          <span className="small silver">Range {money(valuation.lowCents)}–{money(valuation.highCents)}</span>
+          <span className="xs muted">Market heuristic. Second review required at {money(policy.secondReviewThresholdCents)}+.</span>
+        </section>
+        <section className="card stack-sm">
+          <h2 className="h3">Vehicle</h2>
+          <dl className="kv small">
+            <dt>VIN</dt><dd className="mono">{v.vin}</dd>
+            <dt>Mileage</dt><dd>{km(v.mileage)}</dd>
+            <dt>Ownership</dt><dd style={{ textTransform: 'capitalize' }}>{t.details.ownership}</dd>
+            <dt>ZIP</dt><dd>{t.details.zip}</dd>
+          </dl>
+        </section>
+      <section className="card stack">
         <h2 className="h3">History</h2>
         <ul className="timeline">{t.history.map((h, i) => <li key={i}><span className="small">{dateTime(h.at)} · {h.actor ? `${h.actor} · ` : ''}{h.label}</span></li>)}</ul>
       </section>
+      </div>
+      </div>
 
       <Modal open={confirm !== null} onClose={() => setConfirm(null)} eyebrow={confirm === 'approve' ? 'Approve' : confirm === 'request_info' ? 'Request info' : 'Decline'} title={confirm === 'approve' ? (needsSecond ? `Escalate ${money(cents)}?` : `Send ${money(cents)} to ${t.customer?.name}?`) : confirm === 'request_info' ? 'Send this request?' : 'Decline this appraisal?'}>
         {confirm === 'approve' && <p className="small silver">{needsSecond ? 'A different reviewer must confirm before the customer sees it.' : `Expires ${date(expires)}. The customer is notified immediately.`}</p>}

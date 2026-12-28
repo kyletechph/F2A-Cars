@@ -41,8 +41,8 @@ export function AuditHistory() {
   return (
     <>
       <WsHead
-        title="Every important action, traceable."
-        sub="Audit history / Restricted to administrators"
+        title="Audit history"
+        sub="Every important action, traceable. Restricted to administrators."
         actions={<Button variant="secondary" onClick={async () => { try { toast(`Exported ${await download(`/staff/audit/export.csv${qs(filters)}`, 'audit.csv')}`); } catch (e) { toast((e as Error).message, 'error'); } }}><Icon.Download size={16} /> Export audit log</Button>}
       />
       <div className="card card-flush">

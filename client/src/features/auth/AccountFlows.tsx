@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { useAuth } from '../../auth/AuthContext';
-import { Button, ButtonLink, Checkbox, Loading, Logo, TextInput } from '../../components/ui';
+import { Button, ButtonLink, Checkbox, Loading, TextInput } from '../../components/ui';
+import { AuthShell } from '../../components/AuthShell';
 import { api, ApiError } from '../../lib/api';
 
 const passwordHint = 'At least 10 characters. A short phrase works well.';
@@ -35,10 +36,8 @@ export function CreateAccount() {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card stack-lg">
-        <Link to="/"><Logo /></Link>
-        <form className="card stack" onSubmit={submit} noValidate>
+    <AuthShell>
+        <form className="panel" onSubmit={submit} noValidate>
           <h1 className="h1">Your garage starts here.</h1>
           <p className="silver">Save cars, apply, and follow every step in one place.</p>
           {error && <div className="alert error" role="alert">{error}{error.includes('already exists') && <> <Link className="link" to={`/sign-in`}>Sign in</Link></>}</div>}
@@ -52,8 +51,7 @@ export function CreateAccount() {
           <Button type="submit" block loading={busy}>Create account</Button>
           <p className="small silver">Already have an account? <Link to="/sign-in" className="link">Sign in</Link></p>
         </form>
-      </div>
-    </div>
+    </AuthShell>
   );
 }
 
@@ -78,13 +76,11 @@ export function ForgotPassword() {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card stack-lg">
-        <Link to="/"><Logo /></Link>
+    <AuthShell>
         {sent ? (
-          <div className="card stack">
+          <div className="panel">
             <span className="badge ok dot" style={{ alignSelf: 'flex-start' }}>Check your inbox</span>
-            <h1 className="h2">If there’s an account, a link is on its way.</h1>
+            <h1 className="h1">If there’s an account, a link is on its way.</h1>
             <p className="silver">We sent reset instructions to {email} if it matches an account. The link works for 30 minutes.</p>
             {sent.devToken && (
               <div className="alert warn small">Development mode: email isn’t connected. <Link className="link" to={`/reset-password?token=${sent.devToken}`}>Open the reset link</Link></div>
@@ -92,8 +88,8 @@ export function ForgotPassword() {
             <ButtonLink to="/sign-in" variant="secondary" block>Back to sign in</ButtonLink>
           </div>
         ) : (
-          <form className="card stack" onSubmit={submit}>
-            <h1 className="h2">Reset your password.</h1>
+          <form className="panel" onSubmit={submit}>
+            <h1 className="h1">Reset your password.</h1>
             <p className="silver">Enter your email and we’ll send a secure link.</p>
             {error && <div className="alert error">{error}</div>}
             <TextInput label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -101,8 +97,7 @@ export function ForgotPassword() {
             <Link to="/sign-in" className="link small">Back to sign in</Link>
           </form>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 }
 
@@ -129,27 +124,24 @@ export function ResetPassword() {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card stack-lg">
-        <Link to="/"><Logo /></Link>
+    <AuthShell>
         {done ? (
-          <div className="card stack">
+          <div className="panel">
             <span className="badge ok dot" style={{ alignSelf: 'flex-start' }}>Password updated</span>
-            <h1 className="h2">You’re all set.</h1>
+            <h1 className="h1">You’re all set.</h1>
             <p className="silver">For your security, every device was signed out. Sign in with your new password.</p>
             <ButtonLink to="/sign-in" block>Sign in</ButtonLink>
           </div>
         ) : (
-          <form className="card stack" onSubmit={submit}>
-            <h1 className="h2">Choose a new password.</h1>
+          <form className="panel" onSubmit={submit}>
+            <h1 className="h1">Choose a new password.</h1>
             {!token && <div className="alert error">This link is missing its token. Request a new one.</div>}
             {error && <div className="alert error">{error} <Link className="link" to="/forgot-password">Request a new link</Link></div>}
             <TextInput label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint={passwordHint} required minLength={10} />
             <Button type="submit" block loading={busy} disabled={!token}>Update password</Button>
           </form>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 }
 
@@ -173,11 +165,11 @@ export function AcceptInvite() {
   if (invite.isLoading) return <Loading />;
   if (invite.isError)
     return (
-      <div className="auth-shell"><div className="auth-card card stack">
+      <AuthShell><div className="panel">
         <span className="badge danger dot" style={{ alignSelf: 'flex-start' }}>Invitation unavailable</span>
-        <h1 className="h2">This invitation can’t be used.</h1>
+        <h1 className="h1">This invitation can’t be used.</h1>
         <p className="silver">{(invite.error as ApiError).message}</p>
-      </div></div>
+      </div></AuthShell>
     );
 
   async function setPw(e: FormEvent) {
@@ -209,22 +201,20 @@ export function AcceptInvite() {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card stack-lg">
-        <Logo />
+    <AuthShell>
         {!enrol ? (
-          <form className="card stack" onSubmit={setPw}>
-            <span className="badge" style={{ alignSelf: 'flex-start' }}>Staff invitation · Step 1 of 2</span>
-            <h1 className="h2">Welcome, {invite.data!.firstName}.</h1>
+          <form className="panel" onSubmit={setPw}>
+            <span className="eyebrow">Staff invitation · Step 1 of 2</span>
+            <h1 className="h1">Welcome, {invite.data!.firstName}.</h1>
             <p className="silver">You’ve been invited to join as <strong>{invite.data!.roleLabel}</strong>. Set a password for {invite.data!.email}.</p>
             {error && <div className="alert error">{error}</div>}
             <TextInput label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint={passwordHint} required minLength={10} />
             <Button type="submit" block loading={busy}>Continue to two-step verification</Button>
           </form>
         ) : (
-          <form className="card stack" onSubmit={verify}>
-            <span className="badge" style={{ alignSelf: 'flex-start' }}>Staff invitation · Step 2 of 2</span>
-            <h1 className="h2">Add your authenticator.</h1>
+          <form className="panel" onSubmit={verify}>
+            <span className="eyebrow">Staff invitation · Step 2 of 2</span>
+            <h1 className="h1">Add your authenticator.</h1>
             <p className="silver">Scan this code with your authenticator app, then enter the 6-digit code it shows.</p>
             {qr && <img src={qr} alt="Authenticator setup QR code" width={200} height={200} style={{ borderRadius: 8, alignSelf: 'center' }} />}
             <details className="small"><summary className="link">Can’t scan? Enter the key manually</summary><code className="mono" style={{ wordBreak: 'break-all' }}>{enrol.secret}</code></details>
@@ -233,7 +223,6 @@ export function AcceptInvite() {
             <Button type="submit" block loading={busy} disabled={code.length !== 6}>Verify & enter workspace</Button>
           </form>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 }

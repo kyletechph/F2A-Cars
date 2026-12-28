@@ -11,12 +11,12 @@ import type { Permission } from '../lib/types';
 const NAV: { to: string; label: string; icon: keyof typeof Icon; permission?: Permission; end?: boolean }[] = [
   { to: '/staff', label: 'Overview', icon: 'Grid', end: true },
   { to: '/staff/inventory', label: 'Inventory', icon: 'Car', permission: 'inventory.view' },
-  { to: '/staff/inquiries', label: 'Inquiries', icon: 'Help', permission: 'inquiries.view' },
+  { to: '/staff/inquiries', label: 'Inquiries', icon: 'Mail', permission: 'inquiries.view' },
   { to: '/staff/applications', label: 'Applications', icon: 'File', permission: 'applications.view' },
   { to: '/staff/trade-ins', label: 'Trade-ins', icon: 'Swap', permission: 'tradeins.view' },
   { to: '/staff/users', label: 'Users & access', icon: 'Users', permission: 'staff.manage' },
   { to: '/staff/reports', label: 'Reports', icon: 'Chart', permission: 'reports.view' },
-  { to: '/staff/audit', label: 'Audit history', icon: 'Shield', permission: 'audit.read' },
+  { to: '/staff/audit', label: 'Audit history', icon: 'History', permission: 'audit.read' },
 ];
 
 const TITLES: [RegExp, string][] = [

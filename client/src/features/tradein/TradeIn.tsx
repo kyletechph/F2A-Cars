@@ -120,22 +120,24 @@ export function TradeIn() {
   const carLabel = decoded ? [decoded.year, decoded.make, decoded.model, decoded.trim].filter(Boolean).join(' ') : '';
 
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div className="page-head">
-        <h1 className="h1">Your car. Its next chapter.</h1>
-        <p className="silver">A fair offer starts with a few details.</p>
-        <Steps steps={['Your car', 'Condition', 'Review']} current={step} />
+    <div className="container page" style={{ paddingTop: 32 }}>
+      <div className="page-title">
+        <h1 className="h1">{['Your car. Its next chapter.', 'How’s it holding up?', 'Ready for your offer?'][step]}</h1>
+        <p>{[<>A fair offer starts with a few details.</>, <>{carLabel || vin} · {km(Number(mileage.replace(/\D/g, '')))}</>, <>Check the details, then send them to our appraiser.</>][step]}</p>
       </div>
+      <Steps steps={['Your car', 'Condition', 'Review']} current={step} />
 
-      {user?.isStaff && <div className="alert warn" style={{ marginBottom: 16 }}>Trade-ins are submitted from customer accounts.</div>}
-      {error && <div className="alert error" role="alert" style={{ marginBottom: 16 }}>{error}</div>}
+      {user?.isStaff && <div className="alert warn">Trade-ins are submitted from customer accounts.</div>}
+      {error && <div className="alert error" role="alert">{error}</div>}
 
+      <div className="split">
+      <div className="split-main">
       {step === 0 && (
-        <form className="stack" onSubmit={step1}>
-          <h2 className="h2">Tell us about your car</h2>
-          <div className="segmented" role="group" aria-label="Identify by">
-            <button type="button" aria-pressed={mode === 'vin'} onClick={() => setMode('vin')}>Enter VIN</button>
-            <button type="button" aria-pressed={mode === 'plate'} onClick={() => setMode('plate')}>License plate</button>
+        <form className="card stack" onSubmit={step1}>
+          <h2 className="h3">Tell us about your car</h2>
+          <div className="row" style={{ alignItems: 'stretch' }} role="radiogroup" aria-label="Identify by">
+            <label className="choice grow"><input type="radio" name="identify" checked={mode === 'vin'} onChange={() => setMode('vin')} /><span><strong>Enter VIN</strong><span className="small silver" style={{ display: 'block' }}>Or chassis number</span></span></label>
+            <label className="choice grow"><input type="radio" name="identify" checked={mode === 'plate'} onChange={() => setMode('plate')} /><span><strong>License plate</strong><span className="small silver" style={{ display: 'block' }}>Use your plate</span></span></label>
           </div>
           {mode === 'plate' ? (
             <div className="alert">Plate lookup isn’t available yet. Your VIN is on the driver-side dashboard, door jamb or registration.</div>
@@ -165,27 +167,23 @@ export function TradeIn() {
               )}
             </>
           )}
+          <div className="grid-2">
           <TextInput label="Current mileage (km)" inputMode="numeric" value={mileage} onChange={(e) => setMileage(e.target.value)} placeholder="68,500" required />
           <TextInput label="ZIP code" inputMode="numeric" value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 4))} hint="Used to calculate your local market value." required />
+          </div>
           <SelectInput label="Ownership status" value={ownership} onChange={(e) => setOwnership(e.target.value)} options={[{ value: 'owned', label: 'Owned outright' }, { value: 'financed', label: 'Still paying a loan' }, { value: 'leased', label: 'Leased' }]} />
           <Button type="submit" block loading={busy} disabled={mode !== 'vin' || vin.length < 5 || (!decoded?.matched && (manual.year.length !== 4 || !manual.make.trim() || !manual.model.trim())) || !mileage || zip.length !== 4 || Boolean(vinError) || Boolean(user?.isStaff)}>
             {user ? 'Continue to condition' : 'Sign in to continue'} <Icon.ArrowRight size={16} />
           </Button>
           <p className="xs muted" style={{ textAlign: 'center' }}>Your estimate is free. No commitment required.</p>
-          <div className="card stack-sm" style={{ marginTop: 16 }}>
-            <strong>Your car. Its real value.</strong>
-            <p className="small silver">Live market data and a human review. We’ll explain every part of your offer.</p>
-            <div className="row small silver"><Icon.Check size={14} /> Secure details <Icon.Check size={14} /> No pressure</div>
-          </div>
         </form>
       )}
 
       {step === 1 && (
         <form className="stack" onSubmit={step2}>
-          <h2 className="h2">How’s it holding up?</h2>
-          <p className="small silver">{carLabel || vin} · {km(Number(mileage.replace(/\D/g, '')))}</p>
-          <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="label" style={{ marginBottom: 8 }}>Overall condition</legend>
+          <fieldset className="card stack-sm plain-fieldset" style={{ gap: 12 }}>
+            <legend className="sr-only">Overall condition</legend>
+            <h2 className="h3" aria-hidden>Overall condition</h2>
             {OVERALL.map((o) => (
               <label key={o.value} className="choice">
                 <input type="radio" name="overall" checked={condition.overall === o.value} onChange={() => setCondition({ ...condition, overall: o.value })} />
@@ -193,6 +191,8 @@ export function TradeIn() {
               </label>
             ))}
           </fieldset>
+          <section className="card stack">
+          <h2 className="h3">A few more details</h2>
           <SelectInput label="Accident history" value={condition.accidents} onChange={(e) => setCondition({ ...condition, accidents: e.target.value })} options={[{ value: 'none', label: 'No accidents' }, { value: 'minor', label: 'Minor (cosmetic only)' }, { value: 'major', label: 'Major (structural or airbag)' }]} />
           <div className="grid-2">
             <SelectInput label="Tires" value={condition.tires} onChange={(e) => setCondition({ ...condition, tires: e.target.value })} options={[{ value: 'new', label: 'New or nearly new' }, { value: 'good', label: 'Good tread' }, { value: 'worn', label: 'Worn' }]} />
@@ -203,13 +203,14 @@ export function TradeIn() {
           <Checkbox checked={condition.smoker} onChange={(v) => setCondition({ ...condition, smoker: v })}>It’s been smoked in</Checkbox>
           <TextArea label="Anything else we should know? (optional)" value={condition.notes} onChange={(e) => setCondition({ ...condition, notes: e.target.value })} maxLength={1000} />
           <Button type="submit" block loading={busy}>Review details <Icon.ArrowRight size={16} /></Button>
+          </section>
         </form>
       )}
 
       {step === 2 && (
         <div className="stack">
-          <h2 className="h2">Ready for your offer?</h2>
           <div className="card stack">
+            <h2 className="h3">Your car</h2>
             <dl className="kv">
               <dt>Car</dt><dd>{carLabel || '—'}</dd>
               <dt>VIN</dt><dd className="mono small">{vin}</dd>
@@ -224,6 +225,19 @@ export function TradeIn() {
           <Button block loading={busy} onClick={submit}>Submit for appraisal</Button>
         </div>
       )}
+      </div>
+      <aside className="split-side">
+        <section className="card stack">
+          <h2 className="h3">Your car. Its real value.</h2>
+          <p className="silver">Live market data and a human review. We’ll explain every part of your offer.</p>
+          <ul className="checklist" style={{ gap: 12 }}>
+            <li><Icon.Lock size={20} className="yes" /> Secure details</li>
+            <li><Icon.Check size={20} className="yes" /> No pressure</li>
+            <li><Icon.Check size={20} className="yes" /> Free, with no commitment</li>
+          </ul>
+        </section>
+      </aside>
+      </div>
     </div>
   );
 }

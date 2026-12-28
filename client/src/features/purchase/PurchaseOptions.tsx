@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BackLink, Button, ErrorState, Loading, SelectInput, Steps } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
-import { km, money } from '../../lib/format';
+import { money } from '../../lib/format';
 import type { Application, Vehicle } from '../../lib/types';
+import { CarSummary, Details, type Row } from '../../components/CarSummary';
+import { Icon } from '../../components/icons';
+import { BUY_STEPS } from './shared';
 
 const APR = 8.4;
 const monthly = (principal: number, months: number) => {
@@ -35,63 +38,73 @@ export function PurchaseOptions() {
   const tradeCredit = accepted.find((t) => t.reference === tradeRef)?.offerCents ?? 0;
   const financed = Math.max(price - down - tradeCredit, 0);
 
+  const finance = method === 'finance';
+  const rows: Row[] = [
+    ['Vehicle price', money(price)],
+    ...(tradeCredit > 0 ? [['Trade-in credit', `−${money(tradeCredit)}`] as Row] : []),
+    ...(finance ? ([['Down payment', money(down)], ['Amount financed', money(financed)], ['Est. monthly', money(monthly(financed, term))], ['Term', `${term} months at ${APR}%`]] as Row[]) : ([['To pay', money(Math.max(price - tradeCredit, 0))]] as Row[])),
+  ];
+
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: '16px 0' }}><BackLink to={`/cars/${stockId}`}>Back</BackLink></div>
-      <div className="stack-lg">
-        <div className="stack-sm">
-          <Steps steps={['Options', 'Details', 'Review']} current={0} />
-          <h1 className="h1">Make it yours.</h1>
-          <p className="silver">Choose how you’d like to move forward.</p>
-        </div>
-
-        <div className="card card-tight row-between">
-          <div className="stack-sm" style={{ gap: 2 }}>
-            <strong>{v.title}</strong>
-            <span className="small silver">{v.trim} · {km(v.mileage)} · {v.stockId}</span>
-          </div>
-          <div style={{ textAlign: 'right' }}><span className="xs muted">Vehicle price</span><div className="h3">{money(price)}</div></div>
-        </div>
-
-        <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="sr-only">Payment method</legend>
+    <div className="container page">
+      <BackLink to={`/cars/${stockId}`}>Back to car</BackLink>
+      <Steps steps={BUY_STEPS} current={0} />
+      <div className="page-title">
+        <h1 className="h1">Make it yours.</h1>
+        <p>Choose how you’d like to move forward.</p>
+      </div>
+      <div className="split">
+        <div className="split-main">
           <label className="choice">
-            <input type="radio" name="method" checked={method === 'finance'} onChange={() => setMethod('finance')} />
-            <div className="grow stack-sm">
-              <div className="row-between"><strong>Finance with F2A Quality Cars</strong>{method === 'finance' && <span className="badge red">Selected</span>}</div>
-              <span className="h2">Est. {money(monthly(financed, term))} <span className="small silver">/ month</span></span>
-              <span className="small silver">{money(down)} down · {term} months · {APR.toFixed(2)}% APR</span>
-              {method === 'finance' && (
-                <div className="grid-2" style={{ marginTop: 8 }}>
-                  <SelectInput label="Down payment" value={String(down)} onChange={(e) => setDown(Number(e.target.value))} options={[0, 5_000_000, 10_000_000, 20_000_000, 30_000_000, 50_000_000].filter((d) => d < price).map((d) => ({ value: String(d), label: money(d) }))} />
-                  <SelectInput label="Term" value={String(term)} onChange={(e) => setTerm(Number(e.target.value))} options={[36, 48, 60, 72].map((t) => ({ value: String(t), label: `${t} months` }))} />
+            <input type="radio" name="method" checked={finance} onChange={() => setMethod('finance')} />
+            <span><strong>Finance with F2A Quality Cars</strong><span className="small silver" style={{ display: 'block' }}>Est. {money(monthly(financed, term))} a month · {money(down)} down · {term} months</span></span>
+          </label>
+          {finance && (
+            <section className="card stack">
+              <h2 className="h3">Your plan</h2>
+              <div className="stack-sm" role="group" aria-label="Down payment">
+                <span className="label">Down payment</span>
+                <div className="row wrap" style={{ gap: 8 }}>
+                  {[0, 5_000_000, 10_000_000, 20_000_000, 30_000_000, 50_000_000].filter((d) => d < price).map((d) => <button key={d} type="button" className="chip" aria-pressed={down === d} onClick={() => setDown(d)}>{money(d)}</button>)}
                 </div>
-              )}
-              <span className="xs muted">Illustrative estimate before tax and registration. Final terms depend on lender approval.</span>
-            </div>
-          </label>
+              </div>
+              <div className="stack-sm" role="group" aria-label="Term">
+                <span className="label">Term</span>
+                <div className="row wrap" style={{ gap: 8 }}>
+                  {[36, 48, 60, 72].map((m) => <button key={m} type="button" className="chip" aria-pressed={term === m} onClick={() => setTerm(m)}>{m} months</button>)}
+                </div>
+              </div>
+              <p className="xs muted">Illustrative estimate before tax and registration. Final terms depend on lender approval.</p>
+            </section>
+          )}
           <label className="choice">
-            <input type="radio" name="method" checked={method === 'cash'} onChange={() => setMethod('cash')} />
-            <div className="grow stack-sm">
-              <div className="row-between"><strong>Pay in full</strong>{method === 'cash' && <span className="badge red">Selected</span>}</div>
-              <span className="small silver">{money(price - tradeCredit)} before tax and registration</span>
-            </div>
+            <input type="radio" name="method" checked={!finance} onChange={() => setMethod('cash')} />
+            <span><strong>Pay in full</strong><span className="small silver" style={{ display: 'block' }}>{money(price - tradeCredit)} before tax and registration</span></span>
           </label>
-        </fieldset>
-
-        <div className="card stack-sm">
-          <strong>Have a car to trade?</strong>
           {accepted.length > 0 ? (
-            <SelectInput label="Apply an accepted offer" value={tradeRef} onChange={(e) => setTradeRef(e.target.value)} options={[{ value: '', label: 'No trade-in' }, ...accepted.map((t) => ({ value: t.reference, label: `${t.reference} · ${money(t.offerCents)}` }))]} />
+            <section className="card stack-sm">
+              <h2 className="h3">Have a car to trade?</h2>
+              <SelectInput label="Apply an accepted offer" value={tradeRef} onChange={(e) => setTradeRef(e.target.value)} options={[{ value: '', label: 'No trade-in' }, ...accepted.map((t) => ({ value: t.reference, label: `${t.reference} · ${money(t.offerCents)}` }))]} />
+            </section>
           ) : (
-            <p className="small silver">Apply an accepted offer later. No trade-in is included in this estimate. <a className="link" href="/trade-in">Add a trade-in</a></p>
+            <Link to="/trade-in" className="link-row">
+              <Icon.Swap size={22} style={{ color: 'var(--red)', flexShrink: 0 }} />
+              <span className="grow"><strong style={{ display: 'block' }}>Have a car to trade?</strong><span className="small silver">Apply an accepted offer later. It’s not included in this estimate.</span></span>
+              <Icon.ArrowRight size={18} />
+            </Link>
           )}
         </div>
-
-        {start.error && <div className="alert error">{(start.error as ApiError).message}</div>}
-        <div className="action-bar stack-sm">
-          <Button block loading={start.isPending} onClick={() => start.mutate()}>{method === 'finance' ? 'Continue with financing' : 'Continue to your details'}</Button>
-          <p className="xs muted" style={{ textAlign: 'center' }}>No payment is collected at this step.</p>
+        <div className="split-side">
+          <CarSummary v={v} rows={rows} />
+          <section className="card stack hide-desktop">
+            <h2 className="h3">{finance ? 'Your estimate' : 'Your total'}</h2>
+            <Details rows={rows} />
+          </section>
+          {start.error && <div className="alert error" role="alert">{(start.error as ApiError).message}</div>}
+          <div className="stack-sm">
+            <Button block loading={start.isPending} onClick={() => start.mutate()}>{finance ? 'Continue with financing' : 'Continue to your details'}</Button>
+            <p className="small muted" style={{ textAlign: 'center' }}>No payment is collected at this step.</p>
+          </div>
         </div>
       </div>
     </div>

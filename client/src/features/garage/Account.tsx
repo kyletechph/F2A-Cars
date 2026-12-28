@@ -51,14 +51,16 @@ export function Account() {
   const setAddr = (patch: Partial<Address>) => setForm({ ...form, address: { ...addr, ...patch } });
 
   return (
-    <div className="container narrow stack-lg" style={{ paddingBottom: 48 }}>
-      <div className="page-head" style={{ paddingBottom: 0 }}>
-        <h1 className="h1">Account settings.</h1>
-        <p className="silver">Member since {date(form.memberSince, { month: 'long', year: 'numeric' })}</p>
+    <div className="container page" style={{ paddingTop: 32 }}>
+      <div className="page-title">
+        <h1 className="h1">Account settings</h1>
+        <p>Member since {date(form.memberSince, { month: 'long', year: 'numeric' })}</p>
       </div>
 
+      <div className="split">
+      <div className="split-main">
       <form className="card stack" onSubmit={(e: FormEvent) => { e.preventDefault(); setErrors({}); save.mutate(form); }}>
-        <h2 className="h2">Your details</h2>
+        <h2 className="h3">Your details</h2>
         <div className="grid-2">
           <TextInput label="First name" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} error={errors.firstName} />
           <TextInput label="Last name" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} error={errors.lastName} />
@@ -75,24 +77,29 @@ export function Account() {
         <Button type="submit" loading={save.isPending} style={{ alignSelf: 'flex-start' }}>Save details</Button>
       </form>
 
+      </div>
+      <div className="split-side">
       <form className="card stack" onSubmit={(e: FormEvent) => { e.preventDefault(); setPwError(null); changePw.mutate(); }}>
-        <h2 className="h2">Security & privacy</h2>
+        <h2 className="h3">Security & privacy</h2>
         {pwError && <div className="alert error">{pwError}</div>}
         <TextInput label="Current password" type="password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
         <TextInput label="New password" type="password" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} hint="At least 10 characters." />
-        <Button type="submit" variant="secondary" loading={changePw.isPending} disabled={!pw.currentPassword || pw.newPassword.length < 10} style={{ alignSelf: 'flex-start' }}>Update password</Button>
-        <hr className="divider" />
-        <h3 className="h3">Signed-in devices</h3>
+        <Button type="submit" variant="secondary" loading={changePw.isPending} disabled={!pw.currentPassword || pw.newPassword.length < 10}>Update password</Button>
+      </form>
+
+      <section className="card stack">
+        <h2 className="h3">Signed-in devices</h2>
         {sessions.data?.items.map((s) => (
           <div key={s.id} className="row-between small">
             <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.device?.split(')')[0]?.split('(')[1] ?? 'Browser'}</span>
             <span className="muted">{s.current ? 'This device' : ago(s.lastSeenAt)}</span>
           </div>
         ))}
-        {(sessions.data?.items.length ?? 0) > 1 && <Button variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }} loading={revokeOthers.isPending} onClick={() => revokeOthers.mutate()}>Sign out other devices</Button>}
-      </form>
-
-      <Button variant="secondary" onClick={async () => { await signOut(); navigate('/'); }}>Sign out</Button>
+        {(sessions.data?.items.length ?? 0) > 1 && <Button variant="quiet" loading={revokeOthers.isPending} onClick={() => revokeOthers.mutate()}>Sign out other devices</Button>}
+        <Button variant="quiet" onClick={async () => { await signOut(); navigate('/'); }}>Sign out</Button>
+      </section>
+      </div>
+      </div>
     </div>
   );
 }

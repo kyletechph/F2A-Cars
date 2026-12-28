@@ -165,7 +165,7 @@ export function VehicleEditor() {
   return (
     <>
       <WsHead
-        title={isNew ? 'Build a better listing.' : `${v!.year} ${v!.make} ${v!.model}`}
+        title={isNew ? 'Add a vehicle' : `${v!.year} ${v!.make} ${v!.model}`}
         sub={<>Inventory / {isNew ? 'New vehicle' : <>Stock {v!.stockId} · <StatusBadge status={v!.status} /></>}</>}
         actions={!readOnly && <Button onClick={save} loading={busy === 'save'} disabled={!dirty && !isNew}>{isNew ? 'Create draft' : 'Save draft'}</Button>}
       />

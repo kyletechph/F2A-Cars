@@ -17,6 +17,8 @@ export function PortalLayout() {
   const loc = useLocation();
   const compare = useCompare();
   const isCustomer = user && !user.isStaff;
+  // The car page has its own bar at the bottom on phones, with the price and the buy button.
+  const hasBuyBar = /^\/cars\/[^/]+\/?$/.test(loc.pathname);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -56,7 +58,7 @@ export function PortalLayout() {
             {user?.isStaff ? (
               <ButtonLink to="/staff" size="sm">{t('nav.staff')}</ButtonLink>
             ) : user ? (
-              <ButtonLink to="/garage" size="sm" className="hide-mobile">{t('nav.garage')}</ButtonLink>
+              <ButtonLink to="/garage" size="sm" variant="secondary" className="hide-mobile">{t('nav.garage')}</ButtonLink>
             ) : (
               <ButtonLink to="/sign-in" size="sm" variant="secondary">{t('nav.signIn')}</ButtonLink>
             )}
@@ -87,7 +89,7 @@ export function PortalLayout() {
       </main>
 
       {compare.ids.length > 0 && !loc.pathname.startsWith('/compare') && (
-        <div className="compare-tray" role="region" aria-label={t('nav.compare')}>
+        <div className={`compare-tray ${hasBuyBar ? 'above-buy-bar' : ''}`} role="region" aria-label={t('nav.compare')}>
           <span>{compare.ids.length} / 3</span>
           <button className="link small" style={{ color: 'var(--carbon)' }} onClick={compare.clear}>Clear</button>
           <ButtonLink to="/compare" size="sm">{t('nav.compare')}</ButtonLink>
@@ -128,12 +130,12 @@ export function PortalLayout() {
         <div className="container xs muted" style={{ paddingTop: 16 }}>© {new Date().getFullYear()} {biz.businessName}</div>
       </footer>
 
-      <nav className="tabbar" aria-label="Quick">
+      {!hasBuyBar && <nav className="tabbar" aria-label="Quick">
         <NavLink to="/" end><Icon.Compass /> {t('tab.explore')}</NavLink>
         <NavLink to="/saved"><Icon.Heart /> {t('tab.saved')}</NavLink>
         <NavLink to="/trade-in"><Icon.Swap /> {t('tab.tradeIn')}</NavLink>
         <NavLink to="/garage"><Icon.Garage /> {t('tab.garage')}</NavLink>
-      </nav>
+      </nav>}
     </>
   );
 }

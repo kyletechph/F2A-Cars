@@ -6,7 +6,8 @@ import { BackLink, Button, ButtonLink, Checkbox, ErrorState, Loading, Steps } fr
 import { api, ApiError } from '../../lib/api';
 import { money } from '../../lib/format';
 import type { Application } from '../../lib/types';
-import { EMPLOYMENT, useApplication, VehicleSummary } from './shared';
+import { Details, type Row } from '../../components/CarSummary';
+import { BUY_STEPS, costRows, EMPLOYMENT, useApplication, VehicleSummary } from './shared';
 
 export function ReviewPurchase() {
   const { ref = '' } = useParams();
@@ -31,68 +32,56 @@ export function ReviewPurchase() {
   const a = app.data!;
   if (a.status !== 'draft') return <Navigate to={`/garage/applications/${ref}`} replace />;
   const p = a.details.applicant ?? {};
-  const fin = a.details.financing;
   const finance = a.paymentMethod === 'finance';
   const err = submit.error as ApiError | null;
 
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: '16px 0' }}><BackLink to={`/garage/applications/${ref}/finance`}>Edit details</BackLink></div>
-      <div className="stack-lg">
-        <div className="stack-sm">
-          <Steps steps={['Options', 'Details', 'Review']} current={2} />
-          <h1 className="h1">Review and submit.</h1>
-          <p className="silver">Check everything once. You can still ask us to change things after.</p>
+    <div className="container page">
+      <BackLink to={`/garage/applications/${ref}/finance`}>Back</BackLink>
+      <Steps steps={BUY_STEPS} current={2} />
+      <div className="page-title">
+        <h1 className="h1">Review and submit.</h1>
+        <p>Check everything once. You can still ask us to change things after.</p>
+      </div>
+      <div className="split">
+        <div className="split-main">
+          <section className="card stack">
+            <div className="row-between"><h2 className="h3">{finance ? 'Financing estimate' : 'Pay in full'}</h2><Link className="link small" to={`/buy/${a.vehicle?.stockId}`}>Change</Link></div>
+            <Details rows={costRows(a)} />
+            <p className="xs muted">Illustrative estimate before tax and registration. Final terms require lender approval and signed disclosures.</p>
+          </section>
+
+          <section className="card stack">
+            <div className="row-between"><h2 className="h3">Your details</h2><Link className="link small" to={`/garage/applications/${ref}/finance`}>Edit</Link></div>
+            <Details
+              rows={[
+                ['Name', `${p.firstName ?? ''} ${p.lastName ?? ''}`],
+                ['Email', p.email],
+                ['Phone', p.phone],
+                ['Address', `${p.address?.line1 ?? ''}, ${p.address?.city ?? ''} ${p.address?.zip ?? ''}`],
+                ...(finance ? ([['Employment', EMPLOYMENT.find((e) => e.value === p.employmentStatus)?.label ?? '—'], ['Annual income', money(p.annualIncomeCents)], ['Monthly housing', money(p.monthlyHousingCents)]] as Row[]) : []),
+              ]}
+            />
+          </section>
+
+          <section className="card stack">
+            <h2 className="h3">What happens next</h2>
+            <ul className="checklist" style={{ gap: 12 }}>
+              <li><Icon.File size={20} /> Upload your license, proof of address and insurance</li>
+              {finance && <li><Icon.Shield size={20} /> The lender reviews your request</li>}
+              <li><Icon.Truck size={20} /> Sign your agreement and schedule delivery</li>
+            </ul>
+          </section>
         </div>
-        <VehicleSummary app={a} />
-
-        <section className="card stack">
-          <div className="row-between"><h2 className="h3">{finance ? 'Financing estimate' : 'Pay in full'}</h2><Link className="link small" to={`/buy/${a.vehicle?.stockId}`}>Change</Link></div>
-          <dl className="kv">
-            <dt>Vehicle price</dt><dd>{money(a.details.priceCents)}</dd>
-            {a.details.tradeCreditCents > 0 && (<><dt>Trade-in credit</dt><dd>−{money(a.details.tradeCreditCents)}</dd></>)}
-            {finance && fin && (
-              <>
-                <dt>Down payment</dt><dd>{money(fin.downPaymentCents)}</dd>
-                <dt>Amount financed</dt><dd>{money(fin.amountFinancedCents)}</dd>
-                <dt>Term</dt><dd>{fin.termMonths} months · {fin.aprPercent}% APR</dd>
-                <dt>Est. monthly</dt><dd><strong>{money(fin.monthlyCents)}</strong></dd>
-              </>
-            )}
-          </dl>
-          <p className="xs muted">Illustrative estimate before tax and registration. Final terms require lender approval and signed disclosures.</p>
-        </section>
-
-        <section className="card stack">
-          <div className="row-between"><h2 className="h3">Your details</h2><Link className="link small" to={`/garage/applications/${ref}/finance`}>Edit</Link></div>
-          <dl className="kv">
-            <dt>Name</dt><dd>{p.firstName} {p.lastName}</dd>
-            <dt>Email</dt><dd>{p.email}</dd>
-            <dt>Phone</dt><dd>{p.phone}</dd>
-            <dt>Address</dt><dd>{p.address?.line1}, {p.address?.city} {p.address?.zip}</dd>
-            {finance && (<><dt>Employment</dt><dd>{EMPLOYMENT.find((e) => e.value === p.employmentStatus)?.label ?? '—'}</dd><dt>Annual income</dt><dd>{money(p.annualIncomeCents)}</dd><dt>Monthly housing</dt><dd>{money(p.monthlyHousingCents)}</dd></>)}
-          </dl>
-        </section>
-
-        <section className="card stack-sm">
-          <h2 className="h3">What happens next</h2>
-          <ul className="checklist">
-            <li><Icon.File size={16} /> Upload your license, proof of address and insurance</li>
-            {finance && <li><Icon.Shield size={16} /> The lender reviews your request</li>}
-            <li><Icon.Truck size={16} /> Sign your agreement and schedule delivery</li>
-          </ul>
-        </section>
-
-        <div className="stack-sm">
+        <div className="split-side">
+          <VehicleSummary app={a} />
           <Checkbox checked={accurate} onChange={setAccurate}>I confirm these details are accurate.</Checkbox>
           {finance && <Checkbox checked={credit} onChange={setCredit}>I’ve reviewed the lender disclosures and authorize a credit inquiry for this application.</Checkbox>}
-        </div>
-        {err && (
-          <div className="alert error" role="alert">
-            <div>{err.message}{Array.isArray(err.details) && <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{(err.details as { message: string }[]).map((d, i) => <li key={i}>{d.message}</li>)}</ul>}</div>
-          </div>
-        )}
-        <div className="action-bar">
+          {err && (
+            <div className="alert error" role="alert">
+              <div>{err.message}{Array.isArray(err.details) && <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{(err.details as { message: string }[]).map((d, i) => <li key={i}>{d.message}</li>)}</ul>}</div>
+            </div>
+          )}
           <Button block loading={submit.isPending} disabled={!accurate || (finance && !credit)} onClick={() => submit.mutate()}>Submit application</Button>
         </div>
       </div>
@@ -102,18 +91,21 @@ export function ReviewPurchase() {
 
 function Submitted({ app }: { app: Application }) {
   return (
-    <div className="container narrow section stack-lg">
-      <div className="empty" style={{ padding: 0 }}><div className="icon" style={{ background: 'var(--red)', color: '#fff' }}><Icon.Check /></div></div>
+    <div className="container narrow section stack-lg" style={{ margin: '0 auto' }}>
+      <div className="done-icon"><Icon.Check size={30} /></div>
       <div className="stack-sm" style={{ textAlign: 'center' }}>
         <span className="eyebrow">Application {app.reference} submitted</span>
         <h1 className="h1">You’re on your way.</h1>
         <p className="silver">We’ve received your application for the {app.vehicle?.title}. Next, share a few documents so we can keep things moving.</p>
       </div>
-      <div className="card stack-sm">
-        {app.documents.filter((d) => d.status === 'requested').map((d) => (
-          <div key={d.id} className="row-between small"><span>{d.label}</span><span className="badge warn dot">Needed</span></div>
-        ))}
-      </div>
+      <section className="card stack">
+        <h2 className="h3">Documents we need</h2>
+        <ul className="rows">
+          {app.documents.filter((d) => d.status === 'requested').map((d) => (
+            <li key={d.id}><strong>{d.label}</strong><span className="badge warn dot">Needed</span></li>
+          ))}
+        </ul>
+      </section>
       <div className="stack-sm">
         <ButtonLink to={`/garage/applications/${app.reference}/documents`} block>Upload documents</ButtonLink>
         <ButtonLink to="/garage" variant="secondary" block>Go to My Garage</ButtonLink>

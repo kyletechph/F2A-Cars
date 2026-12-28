@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Icon } from '../../components/icons';
 import { BackLink, Button, ButtonLink, ErrorState, Loading, Modal, StatusBadge, TextArea, useToast } from '../../components/ui';
+import { ContactButtons } from '../../components/VisitUs';
 import { api, ApiError } from '../../lib/api';
 import { date, dateTime, km, money } from '../../lib/format';
 import type { Application } from '../../lib/types';
@@ -35,44 +36,43 @@ export function TradeInDetails() {
   const err = (accept.error ?? decline.error ?? respond.error) as ApiError | null;
 
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: '16px 0' }}><BackLink to="/garage">My Garage</BackLink></div>
-      <div className="stack-lg">
+    <div className="container page">
+      <BackLink to="/garage">My Garage</BackLink>
+      <div className="split">
+      <div className="split-main">
         {params.get('submitted') && t.status === 'in_review' && (
           <div className="alert ok"><Icon.Check size={18} /> <span><strong>Submitted.</strong> Most offers are ready within one business day. We’ll notify you here and by email.</span></div>
         )}
 
         {t.status === 'offer_sent' ? (
           <>
-            <div className="stack-sm">
-              <h1 className="h1">A fair offer.<br /><span className="silver">A fresh start.</span></h1>
-              <p className="small silver">Trade-in <span className="mono">{t.reference}</span> · Reviewed {dateTime(t.updatedAt).toLowerCase()}</p>
-            </div>
-            <span className="badge ok dot" style={{ alignSelf: 'flex-start' }}>Offer ready · valid until {date(t.offerExpiresAt, { month: 'short', day: 'numeric' })}</span>
-            <div className="card stack-sm carbon-texture" style={{ textAlign: 'center' }}>
-              <strong>{car}</strong>
-              <span className="small silver">Your F2A Quality Cars offer</span>
-              <span className="display">{money(t.offerCents)}</span>
-              <span className="small silver">Based on {km(v.mileage)}, {t.details.condition?.overall} condition and a clean title.</span>
-              <span className="xs muted">Subject to in-person condition and title verification. No obligation · No listing hassle</span>
-            </div>
+            <section className="card stack" style={{ borderColor: 'var(--line-strong)', padding: '28px 24px' }}>
+              <span className="badge ok dot" style={{ alignSelf: 'flex-start' }}>Offer ready · Valid until {date(t.offerExpiresAt, { month: 'short', day: 'numeric' })}</span>
+              <h1 className="h3 silver">{car}</h1>
+              <div>
+                <div className="display">{money(t.offerCents)}</div>
+                <p className="silver">Your F2A Quality Cars offer · {t.reference}</p>
+              </div>
+              <p>Based on {km(v.mileage)}, {t.details.condition?.overall} condition and a clean title.</p>
+              <p className="small muted">Subject to in-person condition and title verification.</p>
+            </section>
             <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className="h3" style={{ marginBottom: 8 }}>Choose your next move</legend>
+              <legend className="h2" style={{ marginBottom: 8, fontWeight: 700 }}>Choose your next move</legend>
               <label className="choice"><input type="radio" checked={use === 'cash'} onChange={() => setUse('cash')} /><div><strong>Sell for cash</strong><p className="small silver">Receive a payout after inspection and transfer.</p></div></label>
               <label className="choice"><input type="radio" checked={use === 'apply'} onChange={() => setUse('apply')} /><div><strong>Put it toward my next car</strong><p className="small silver">Apply the accepted value during your purchase.</p></div></label>
             </fieldset>
             {err && <div className="alert error">{err.message}{err.status === 409 && <> <button className="link" onClick={() => q.refetch()}>Review latest</button></>}</div>}
-            <div className="action-bar stack-sm">
+            <div className="stack-sm">
               <Button block loading={accept.isPending} onClick={() => accept.mutate()}>Accept offer & schedule inspection</Button>
               <div className="grid-2" style={{ gap: 8 }}>
                 <Button variant="secondary" onClick={() => setAskOpen(true)}>Ask about my offer</Button>
-                <Button variant="ghost" onClick={() => setDeclineOpen(true)}>Decline offer</Button>
+                <Button variant="quiet" onClick={() => setDeclineOpen(true)}>Decline offer</Button>
               </div>
             </div>
           </>
         ) : t.status === 'accepted' ? (
           <div className="stack-lg" style={{ textAlign: 'center' }}>
-            <div className="empty" style={{ padding: 0 }}><div className="icon" style={{ background: 'var(--red)', color: '#fff' }}><Icon.Check /></div></div>
+            <div className="done-icon"><Icon.Check size={30} /></div>
             <div className="stack-sm">
               <span className="eyebrow">Offer accepted · {t.reference}</span>
               <h1 className="h1">It’s a deal.</h1>
@@ -90,12 +90,17 @@ export function TradeInDetails() {
           </div>
         ) : (
           <>
-            <div className="stack-sm">
-              <div className="row-between"><span className="eyebrow mono">{t.reference}</span><StatusBadge status={t.stage} label={t.stageLabel} /></div>
+            <div className="page-title">
+              <div><StatusBadge status={t.stage} label={t.stageLabel} /></div>
               <h1 className="h1">{car || 'Your trade-in'}</h1>
-              <p className="small silver">{km(v.mileage)} · Submitted {dateTime(t.submittedAt).toLowerCase()}</p>
+              <p>{t.reference} · {km(v.mileage)}</p>
             </div>
-            {t.status === 'in_review' && <div className="alert"><Icon.History size={18} /> <span>An appraiser is reviewing your car. You’ll get an offer here, usually within one business day.</span></div>}
+            {t.status === 'in_review' && (
+              <div className="card row" style={{ alignItems: 'flex-start', gap: 16 }}>
+                <Icon.Clock size={24} style={{ color: 'var(--warn)', flexShrink: 0 }} />
+                <div><h2 className="h3">An appraiser is reviewing your car</h2><p className="silver" style={{ marginTop: 4 }}>You’ll get an offer here, usually within one business day.</p></div>
+              </div>
+            )}
             {t.status === 'info_requested' && (
               <div className="card stack" style={{ borderColor: 'var(--warn)' }}>
                 <strong>A quick question from your appraiser</strong>
@@ -121,6 +126,22 @@ export function TradeInDetails() {
             <ul className="timeline">{t.history.map((h, i) => <li key={i}><span><strong>{h.label}</strong><br /><span className="xs muted">{dateTime(h.at)}</span></span></li>)}</ul>
           </section>
         )}
+      </div>
+      <div className="split-side">
+        {t.status === 'offer_sent' && (
+          <section className="card stack">
+            <h2 className="h3">No obligation</h2>
+            <ul className="checklist" style={{ gap: 12 }}>
+              <li><Icon.Check size={20} className="yes" /> No listing hassle</li>
+              <li><Icon.Check size={20} className="yes" /> Reviewed by a real appraiser</li>
+            </ul>
+          </section>
+        )}
+        <section className="card stack">
+          <h2 className="h3">Questions?</h2>
+          <ContactButtons />
+        </section>
+      </div>
       </div>
 
       <Modal open={declineOpen} onClose={() => setDeclineOpen(false)} title="Decline this offer?">

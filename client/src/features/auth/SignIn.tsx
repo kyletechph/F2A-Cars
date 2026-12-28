@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from '../../auth/AuthContext';
-import { Button, Logo, TextInput } from '../../components/ui';
+import { Button, TextInput } from '../../components/ui';
+import { AuthShell } from '../../components/AuthShell';
 import { ApiError } from '../../lib/api';
 
 function safeNext(search: string, isStaff: boolean) {
@@ -38,13 +39,10 @@ export function SignIn() {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card stack-lg">
-        <Link to="/"><Logo /></Link>
+    <AuthShell photo="volvo-xc60-1">
         {error?.code === 'sign_in_failed' ? (
-          <div className="card stack">
-            <span className="badge" style={{ alignSelf: 'flex-start' }}>Sign-in not completed</span>
-            <h1 className="h2">Let’s try that again.</h1>
+          <div className="panel">
+                        <h1 className="h1">Let’s try that again.</h1>
             <p className="silver">{error.message}</p>
             <form className="stack" onSubmit={submit}>
               <TextInput label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -54,7 +52,7 @@ export function SignIn() {
             </form>
           </div>
         ) : (
-          <div className="card stack">
+          <div className="panel">
             <h1 className="h1">Welcome back.</h1>
             <p className="silver">Sign in to your garage, or to the staff workspace with your work email.</p>
             {error && <div className="alert error" role="alert">{error.message}</div>}
@@ -69,8 +67,7 @@ export function SignIn() {
             <p className="small silver">New to F2A? <Link to="/create-account" className="link">Create an account</Link></p>
           </div>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 }
 
@@ -117,12 +114,10 @@ function MfaStep() {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card stack-lg">
-        <Logo />
-        <form className="card stack" onSubmit={submit}>
-          <span className="badge" style={{ alignSelf: 'flex-start' }}>Staff · Step 2 of 2</span>
-          <h1 className="h2">One more check.</h1>
+    <AuthShell photo="volvo-xc60-1">
+        <form className="panel" onSubmit={submit}>
+          <span className="eyebrow">Staff · Step 2 of 2</span>
+          <h1 className="h1">One more check.</h1>
           <p className="silver">Enter the 6-digit code from your authenticator app to enter the staff workspace.</p>
           {pendingEmail && <p className="small muted">Signing in as {pendingEmail}</p>}
           <fieldset className="otp" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -147,7 +142,6 @@ function MfaStep() {
           <button type="button" className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => signOut()}>Back to sign in</button>
           <p className="xs muted">Rate-limited · Session starts only after verification.</p>
         </form>
-      </div>
-    </div>
+    </AuthShell>
   );
 }

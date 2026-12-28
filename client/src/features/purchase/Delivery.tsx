@@ -3,11 +3,11 @@ import { Navigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
 import { Icon } from '../../components/icons';
-import { BackLink, Button, ButtonLink, Checkbox, ErrorState, Loading, SelectInput, TextArea, TextInput, useToast } from '../../components/ui';
+import { BackLink, Button, ButtonLink, Checkbox, ErrorState, Loading, SelectInput, Steps, TextArea, TextInput, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { date, km, money } from '../../lib/format';
 import type { Application } from '../../lib/types';
-import { useApplication, VehicleSummary } from './shared';
+import { MILESTONES, useApplication, VehicleSummary } from './shared';
 
 const WINDOWS = ['9:00 AM – 11:00 AM', '10:00 AM – 12:00 PM', '1:00 PM – 3:00 PM', '3:00 PM – 5:00 PM'];
 
@@ -82,8 +82,8 @@ export function Delivery() {
 
   if (schedule.isSuccess)
     return (
-      <div className="container narrow section stack-lg" style={{ textAlign: 'center' }}>
-        <div className="empty" style={{ padding: 0 }}><div className="icon" style={{ background: 'var(--red)', color: '#fff' }}><Icon.Truck /></div></div>
+      <div className="container narrow section stack-lg" style={{ textAlign: 'center', margin: '0 auto' }}>
+        <div className="done-icon"><Icon.Truck size={30} /></div>
         <h1 className="h1">See you {date(a.delivery?.scheduledFor, { weekday: 'long', month: 'short', day: 'numeric' })}.</h1>
         <p className="silver">{method === 'home' ? 'Home delivery' : 'Pickup'} · {win}. Bring a valid photo ID and proof of insurance.</p>
         <ButtonLink to={`/garage/applications/${ref}`} block>View application</ButtonLink>
@@ -91,19 +91,19 @@ export function Delivery() {
     );
 
   return (
-    <div className="container narrow" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: '16px 0' }}><BackLink to="/garage">My Garage</BackLink></div>
-      <div className="stack-lg">
-        <div className="stack-sm">
-          <h1 className="h1">Your keys are getting closer.</h1>
-          <p className="small silver"><span className="mono">{a.reference}</span> · Approved and ready to schedule</p>
-        </div>
-        <span className="badge ok dot" style={{ alignSelf: 'flex-start' }}>Application approved</span>
-        <VehicleSummary app={a} />
-
+    <div className="container page">
+      <BackLink to={`/garage/applications/${ref}`}>Application {a.reference}</BackLink>
+      <Steps steps={MILESTONES} current={signed ? 4 : 3} />
+      <div className="page-title">
+        <h1 className="h1">{signed ? 'Pick your delivery day.' : 'Your keys are getting closer.'}</h1>
+        <p>{signed ? 'Your agreement is signed.' : 'Approved. Sign your agreement, then choose a day.'}</p>
+      </div>
+      <div className="split">
+        <div className="split-main">
         {!signed ? (
+          <>
           <section className="card stack">
-            <h2 className="h2">1. Sign your purchase agreement</h2>
+            <h2 className="h3">1. Sign your purchase agreement</h2>
             <p className="small silver">Read the terms below, then sign with your full legal name.</p>
             {agreement.isLoading ? <Loading label="Loading your agreement" /> : agreement.data && <AgreementSummary terms={agreement.data.terms} />}
             <TextInput label="Full legal name" autoComplete="name" value={signName} onChange={(e) => setSignName(e.target.value)} placeholder={user ? `${user.firstName} ${user.lastName}` : ''} />
@@ -111,11 +111,13 @@ export function Delivery() {
             {sign.error && <div className="alert error">{(sign.error as ApiError).message}</div>}
             <Button disabled={!agree || signName.trim().length < 3 || !agreement.data} loading={sign.isPending} onClick={() => sign.mutate()}>Sign agreement</Button>
           </section>
+          <div className="link-row" style={{ background: 'none', color: 'var(--muted)' }}><Icon.Truck size={20} /> <strong className="grow">2. Choose a delivery day</strong> <span className="badge dot">Next</span></div>
+          </>
         ) : (
           <>
-            <div className="segmented" role="group" aria-label="Handover method">
-              <button aria-pressed={method === 'home'} onClick={() => setMethod('home')}>Home delivery</button>
-              <button aria-pressed={method === 'pickup'} onClick={() => setMethod('pickup')}>Pickup</button>
+            <div className="row" style={{ alignItems: 'stretch' }} role="radiogroup" aria-label="Handover method">
+              <label className="choice grow"><input type="radio" name="handover" checked={method === 'home'} onChange={() => setMethod('home')} /><span><strong>Home delivery</strong><span className="small silver" style={{ display: 'block' }}>To your door</span></span></label>
+              <label className="choice grow"><input type="radio" name="handover" checked={method === 'pickup'} onChange={() => setMethod('pickup')} /><span><strong>Pickup</strong><span className="small silver" style={{ display: 'block' }}>At our showroom</span></span></label>
             </div>
 
             {method === 'home' ? (
@@ -138,11 +140,13 @@ export function Delivery() {
               <section className="card stack-sm"><strong>F2A Quality Cars showroom</strong><p className="small silver">We’ll have your car detailed and ready. Plan about 45 minutes for handover.</p></section>
             )}
 
-            <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
+            <section className="card stack">
+              <h2 className="h3">Choose a time</h2>
+            <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
               <legend className="label" style={{ marginBottom: 8 }}>Choose a day</legend>
               <div className="row" style={{ overflowX: 'auto', paddingBottom: 4 }}>
                 {days.map((d) => (
-                  <button key={iso(d)} type="button" className="chip" aria-pressed={iso(d) === day} onClick={() => setDay(iso(d))} style={{ flexDirection: 'column', minHeight: 64, minWidth: 60, borderRadius: 8, gap: 0 }}>
+                  <button key={iso(d)} type="button" className="chip" aria-pressed={iso(d) === day} onClick={() => setDay(iso(d))} style={{ flexDirection: 'column', justifyContent: 'center', minHeight: 68, minWidth: 60, borderRadius: 8, gap: 0 }}>
                     <span className="xs muted">{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
                     <span className="h3">{String(d.getDate()).padStart(2, '0')}</span>
                   </button>
@@ -153,23 +157,32 @@ export function Delivery() {
             <SelectInput label="Time window" value={win} onChange={(e) => setWin(e.target.value)} options={WINDOWS.map((w) => ({ value: w, label: w }))} />
             <TextArea label="Delivery instructions (optional)" value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Call when you arrive. Visitor parking at front." maxLength={500} />
 
-            <section className="card stack-sm">
-              <strong>Before we arrive</strong>
-              <ul className="checklist">
-                <li><Icon.Check size={16} className="yes" /> Valid photo ID</li>
-                <li><Icon.Check size={16} className="yes" /> Active insurance</li>
-                <li><Icon.Check size={16} className="yes" /> Final agreement signed</li>
-              </ul>
             </section>
-            {schedule.error && <div className="alert error">{(schedule.error as ApiError).message}</div>}
-            <div className="action-bar stack-sm">
-              <Button block loading={schedule.isPending} onClick={() => schedule.mutate()}>
-                Confirm {chosen?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · {win.split(' – ')[0]}
-              </Button>
-              <p className="xs muted" style={{ textAlign: 'center' }}>You can reschedule up to 24 hours before handover.</p>
-            </div>
           </>
         )}
+        </div>
+        <div className="split-side">
+          <VehicleSummary app={a} />
+          {signed && (
+            <>
+              <section className="card stack">
+                <h2 className="h3">{method === 'home' ? 'Before we arrive' : 'Before you arrive'}</h2>
+                <ul className="checklist" style={{ gap: 12 }}>
+                  <li><Icon.Check size={20} className="yes" /> Valid photo ID</li>
+                  <li><Icon.Check size={20} className="yes" /> Active insurance</li>
+                  <li><Icon.Check size={20} className="yes" /> Final agreement signed</li>
+                </ul>
+              </section>
+              {schedule.error && <div className="alert error" role="alert">{(schedule.error as ApiError).message}</div>}
+              <div className="stack-sm">
+                <Button block loading={schedule.isPending} onClick={() => schedule.mutate()}>
+                  Confirm {chosen?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · {win.split(' – ')[0]}
+                </Button>
+                <p className="small muted" style={{ textAlign: 'center' }}>You can reschedule up to 24 hours before handover.</p>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

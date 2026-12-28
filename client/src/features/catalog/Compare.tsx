@@ -1,7 +1,7 @@
-import { Link } from 'react-router-dom';
+import type { CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Icon } from '../../components/icons';
-import { ButtonLink, Empty, ErrorState, Loading } from '../../components/ui';
+import { Button, ButtonLink, Empty, ErrorState, Loading } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useCompare } from '../../lib/compare';
 import { km, money } from '../../lib/format';
@@ -24,12 +24,13 @@ export function Compare() {
   const { ids, toggle, clear } = useCompare();
   const q = useQuery({ queryKey: ['compare', ids], queryFn: () => api.get<{ items: Vehicle[] }>(`/vehicles/compare?ids=${ids.join(',')}`), enabled: ids.length > 0 });
 
+  const items = q.data?.items ?? [];
   return (
-    <div className="container" style={{ paddingBottom: 48 }}>
-      <div className="page-head row-between wrap">
-        <div className="stack-sm">
+    <div className="container page">
+      <div className="row-between wrap">
+        <div className="page-title">
           <h1 className="h1">Compare side by side.</h1>
-          <p className="silver">Up to three cars. Best values are highlighted.</p>
+          <p>Up to three cars. Best values are in green.</p>
         </div>
         {ids.length > 0 && <button className="link small" onClick={clear}>Clear comparison</button>}
       </div>
@@ -38,43 +39,36 @@ export function Compare() {
           Tick “Compare” on up to three cars to see them side by side.
         </Empty>
       ) : q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} retry={q.refetch} /> : (
-        <div className="card card-flush table-wrap">
-          <table className="table compare-table">
-            <thead>
-              <tr>
-                <th scope="col"><span className="sr-only">Attribute</span></th>
-                {q.data!.items.map((v) => (
-                  <th key={v.id} scope="col" style={{ minWidth: 220, verticalAlign: 'top', paddingTop: 16 }}>
-                    <div className="stack-sm">
-                      <img src={v.photos[0]} alt="" style={{ borderRadius: 8, aspectRatio: '3/2', objectFit: 'cover' }} />
-                      <Link to={`/cars/${v.stockId}`} className="h3" style={{ color: 'var(--chrome)', whiteSpace: 'normal' }}>{v.title}</Link>
-                      <button className="link xs" style={{ alignSelf: 'flex-start' }} onClick={() => toggle(v.stockId)}>Remove</button>
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ROWS.map((r) => {
-                const vals = r.raw ? q.data!.items.map((v) => r.raw!(v)).filter((x): x is number => x !== null) : [];
-                const best = r.best && vals.length > 1 ? (r.best === 'min' ? Math.min(...vals) : Math.max(...vals)) : null;
-                return (
-                  <tr key={r.label}>
-                    <th scope="row">{r.label}</th>
-                    {q.data!.items.map((v) => {
-                      const isBest = best !== null && r.raw?.(v) === best;
-                      return <td key={v.id} style={isBest ? { fontWeight: 700 } : undefined}>{r.get(v)}{isBest && <span className="badge ok" style={{ marginLeft: 8 }}>Best</span>}</td>;
-                    })}
-                  </tr>
-                );
-              })}
-              <tr>
-                <th scope="row"><span className="sr-only">Actions</span></th>
-                {q.data!.items.map((v) => <td key={v.id}><ButtonLink to={`/cars/${v.stockId}`} size="sm">View car</ButtonLink></td>)}
-              </tr>
-            </tbody>
-          </table>
-          {q.data!.items.length < ids.length && <p className="small muted" style={{ padding: 16 }}>Some cars you picked are no longer available and were left out.</p>}
+        <div role="table" aria-label="Car comparison" style={{ '--n': Math.max(items.length, 1) } as CSSProperties}>
+          <div role="row" className="cmp-row top">
+            <div role="columnheader" className="stack-sm hide-mobile">
+              <strong>{items.length} of 3 cars</strong>
+              {items.length < 3 && <ButtonLink to="/inventory" variant="quiet"><Icon.Plus size={18} /> Add a car</ButtonLink>}
+            </div>
+            {items.map((v) => (
+              <div key={v.id} role="columnheader" className="stack-sm">
+                <img src={v.photos[0] ?? '/f2a-logo.png'} alt="" />
+                <strong>{v.title}</strong>
+                <ButtonLink to={`/cars/${v.stockId}`} variant="secondary" block>View car</ButtonLink>
+                <Button variant="quiet" block aria-label={`Remove ${v.title}`} onClick={() => toggle(v.stockId)}>Remove</Button>
+              </div>
+            ))}
+          </div>
+          {ROWS.map((r) => {
+            const vals = r.raw ? items.map((v) => r.raw!(v)).filter((x): x is number => x !== null) : [];
+            // Only call out a best value when the cars actually differ.
+            const best = r.best && new Set(vals).size > 1 ? (r.best === 'min' ? Math.min(...vals) : Math.max(...vals)) : null;
+            return (
+              <div key={r.label} role="row" className="cmp-row">
+                <span role="rowheader">{r.label}</span>
+                {items.map((v) => {
+                  const isBest = best !== null && r.raw?.(v) === best;
+                  return <span key={v.id} role="cell" className={isBest ? 'best' : ''}>{r.get(v)}{isBest && <span className="badge ok dot">Best</span>}</span>;
+                })}
+              </div>
+            );
+          })}
+          {items.length < ids.length && <p className="small muted" style={{ paddingTop: 16 }}>Some cars you picked are no longer available and were left out.</p>}
         </div>
       )}
     </div>
